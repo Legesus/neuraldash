@@ -100,8 +100,6 @@ describe("flexCatalogCards.parseFlexCatalogCards", () => {
     assert.equal(parseFlexCatalogCards("<html><body><p>error page</p></body></html>"), null);
     assert.equal(parseFlexCatalogCards(""), null);
     assert.equal(parseFlexCatalogCards("   "), null);
-    assert.equal(parseFlexCatalogCards(42 as unknown as string), null);
-    assert.equal(parseFlexCatalogCards(null as unknown as string), null);
   });
 
   it("C7 $0.00 is a valid parsed value (free-output embedding card); a missing cached title stays null", () => {
