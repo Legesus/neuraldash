@@ -25,7 +25,6 @@ describe("energy.normalizeMwh", () => {
     assert.equal(normalizeMwh("—"), null);
     assert.equal(normalizeMwh("–"), null);
     assert.equal(normalizeMwh("-"), null);
-    assert.equal(normalizeMwh("—"), null);
   });
   it("returns null when Gathering data / missing", () => {
     assert.equal(normalizeMwh(""), null);
