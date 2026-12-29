@@ -73,14 +73,37 @@ export interface FlexEntry {
   readonly standard?: StandardPricing | null;
 }
 
+export interface NeuralwattCapabilityFlags {
+  readonly vision?: boolean;
+  readonly tools?: boolean;
+  readonly json_mode?: boolean;
+  readonly audio_input?: boolean;
+  readonly streaming?: boolean;
+  readonly system_role?: boolean;
+  readonly reasoning?: boolean;
+}
+
+export interface NeuralwattReasoningMeta {
+  readonly mandatory?: boolean;
+  readonly default_effort?: string;
+}
+
+export interface NeuralwattArchitectureMeta {
+  readonly modality?: string;
+}
+
 export interface NeuralwattModelEntry {
   readonly id: string;
   readonly owned_by?: string;
   readonly max_model_len?: number;
+  readonly architecture?: NeuralwattArchitectureMeta;
   readonly metadata?: {
     display_name?: string;
     description?: string;
     provider?: string;
+    huggingface_id?: string;
+    capabilities?: NeuralwattCapabilityFlags;
+    reasoning?: NeuralwattReasoningMeta;
     pricing?: {
       input_per_million?: number;
       output_per_million?: number;
@@ -156,7 +179,7 @@ interface RawPricing {
   maxModelLen: number | null;
 }
 
-function readEntry(e: NeuralwattModelEntry): RawPricing {
+export function readEntry(e: NeuralwattModelEntry): RawPricing {
   const p = entryPricing(e);
   const md = entryMeta(e);
   return {
@@ -173,7 +196,7 @@ function readEntry(e: NeuralwattModelEntry): RawPricing {
 }
 
 /** Alias-id naming convention of the v1 document (never a curated list). */
-function stripFlexSuffix(id: string): string {
+export function stripFlexSuffix(id: string): string {
   return id.endsWith("-flex") ? id.slice(0, -"-flex".length) : id;
 }
 
@@ -183,7 +206,7 @@ function stripFlexSuffix(id: string): string {
  * exactly like the API's own values: prices are USD/1M and the widest
  * published precision is 5 decimals.
  */
-function roundPrice(x: number): number {
+export function roundPrice(x: number): number {
   return Number(x.toFixed(6));
 }
 
@@ -544,21 +567,22 @@ export function buildFlexCatalog(
  * The portal-card suffix distinguishes the weaker precision guarantees
  * (footer display-rounded output) from a v1-derived row at a glance.
  */
-export function formatFlexEntryDescription(entry: FlexEntry): string {
+export function formatFlexEntryDescription(entry: FlexEntry, badges?: string): string {
+  const badgeText = badges ? ` \u00b7 ${badges}` : "";
   if (entry.inputPerMillion == null || entry.outputPerMillion == null) {
-    return entry.preview ? "pricing TBD \u00b7 preview" : "pricing TBD";
+    return entry.preview ? `pricing TBD \u00b7 preview${badgeText}` : `pricing TBD${badgeText}`;
   }
   const base = `$${entry.inputPerMillion.toFixed(2)} in \u00b7 $${entry.outputPerMillion.toFixed(2)} out /1M tok`;
   switch (entry.provenance) {
     case "models-dev":
-      return `${base} \u00b7 models.dev`;
+      return `${base} \u00b7 models.dev${badgeText}`;
     case "v1-derived":
-      return entry.flexMultiplier != null ? `${base} \u00b7 ${entry.flexMultiplier}\u00d7 derived` : `${base} \u00b7 derived`;
+      return entry.flexMultiplier != null ? `${base} \u00b7 ${entry.flexMultiplier}\u00d7 derived${badgeText}` : `${base} \u00b7 derived${badgeText}`;
     case "portal-card":
       return entry.flexMultiplier != null
-        ? `${base} \u00b7 ${entry.flexMultiplier}\u00d7 derived (portal card)`
-        : `${base} \u00b7 derived (portal card)`;
+        ? `${base} \u00b7 ${entry.flexMultiplier}\u00d7 derived (portal card)${badgeText}`
+        : `${base} \u00b7 derived (portal card)${badgeText}`;
     default:
-      return base;
+      return `${base}${badgeText}`;
   }
 }

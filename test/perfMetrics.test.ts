@@ -132,6 +132,18 @@ describe("perfMetrics.parsePerfMetrics", () => {
     assert.throws(() => parsePerfMetrics(badThroughput), ParseError);
   });
 
+  it("reads thousands separators in throughput and latency cells", () => {
+    const html = `<html><body><table><tbody>${perfRow({
+      slug: "big-model",
+      td1: "1,204 ms · 2,050 ms",
+      td2: "696 · 1,013 tok/s · p50 · p95",
+      td3: "50%",
+    })}</tbody></table></body></html>`;
+    const doc = parsePerfMetrics(html);
+    assert.deepEqual(doc.standard["big-model"]?.throughputToks, { p50: 696, p95: 1013 });
+    assert.deepEqual(doc.standard["big-model"]?.firstTokenMs, { p50: 1204, p95: 2050 });
+  });
+
   it("parses td[4] throughput line sparkline and flex hold bar graph", () => {
     const lineTd4 =
       `<div data-perf-trend="line"><svg viewBox="0 0 136 32">` +

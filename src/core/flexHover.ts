@@ -7,12 +7,20 @@ import { formatThinkingLine } from "./thinking";
 import type { FlexHoldBars, P50P95 } from "./perfMetrics";
 import { flexHoldBarsToText, formatLatencyMs, ttftDotColor } from "./rowView";
 import type { ThinkingInfo } from "./thinking";
+import { capabilityTooltipSection } from "./capabilities";
+import type { ModelCapabilityInfo } from "./capabilities";
 
 export function buildFlexTooltipMd(
   entry: FlexEntry,
   sources: FlexSources | null,
   base: ValuedQuote | null,
-  opts: { pricingUrl: string; thinking?: ThinkingInfo | null; dispatchWait?: P50P95 | null; flexHoldBars?: FlexHoldBars | null },
+  opts: {
+    pricingUrl: string;
+    thinking?: ThinkingInfo | null;
+    dispatchWait?: P50P95 | null;
+    flexHoldBars?: FlexHoldBars | null;
+    capabilities?: ModelCapabilityInfo | null;
+  },
 ): string {
   const lines: string[] = [];
   const subtitle = [entry.provider, entry.family].filter((s): s is string => !!s).map(escapeMarkdownLocal).join(" · ");
@@ -59,6 +67,10 @@ export function buildFlexTooltipMd(
   }
 
   if (opts.thinking) lines.push("", formatThinkingLine(opts.thinking));
+
+  const capSection = capabilityTooltipSection(opts.capabilities ?? null);
+  if (capSection) lines.push("", capSection);
+
   lines.push(`\n_${escapeMarkdownLocal(flexSourcesLine(entry))}_`);
   lines.push(tooltipFooter(opts.pricingUrl, entry.slug));
   return lines.join("\n");

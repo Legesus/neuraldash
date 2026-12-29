@@ -16,6 +16,8 @@ import { TREND_COLORS, trendArrow, sparklineCardSvg, sparklineIconSvg, sparkline
 import { sparklineToPngBytes } from "./sparklinePng";
 import { formatThinkingLine } from "./thinking";
 import type { ThinkingInfo } from "./thinking";
+import { capabilityTooltipSection } from "./capabilities";
+import type { ModelCapabilityInfo } from "./capabilities";
 
 export function formatLatencyMs(ms: number | null | undefined): string {
   if (ms == null || !Number.isFinite(ms)) return "\u2014";
@@ -44,15 +46,18 @@ export function modelRowDescription(
   cost: number | null,
   spark: Sparkline48h | null | undefined,
   trend: TrendInfo | null,
-  opts?: { sortOrder?: SortOrder; perf?: ModelPerfMetrics | null; bangForBuck?: number | null },
+  opts?: { sortOrder?: SortOrder; perf?: ModelPerfMetrics | null; bangForBuck?: number | null; badges?: string },
 ): string {
   const suffix = sparklineDescriptionSuffix(spark, trend);
+  const badgeText = opts?.badges ? ` · ${opts.badges}` : "";
   const order = opts?.sortOrder;
   if (!order) {
     if (mwh != null) {
-      return `${formatMwh(mwh)} · $${(cost ?? 0).toFixed(2)}/1k${suffix}`;
+      return `${formatMwh(mwh)} · $${(cost ?? 0).toFixed(2)}/1k${suffix}${badgeText}`;
     }
-    return suffix.trim() ? suffix.trim() : "-";
+    const base = suffix.trim();
+    if (base) return `${base}${badgeText}`;
+    return badgeText ? badgeText.slice(" · ".length) : "-";
   }
 
   const energyStr = mwh != null ? formatMwh(mwh) : "\u2014";
@@ -62,13 +67,13 @@ export function modelRowDescription(
 
   if (order === "bangForBuck") {
     const ratioStr = opts.bangForBuck != null ? `${opts.bangForBuck.toFixed(1)} tok/s\u00b7mWh` : "\u2014 tok/s\u00b7mWh";
-    return `${ratioStr} \u00b7 ${tokStr} \u00b7 ${energyStr}${suffix}`;
+    return `${ratioStr} \u00b7 ${tokStr} \u00b7 ${energyStr}${suffix}${badgeText}`;
   }
   if (order === "fastest") {
-    return `${tokStr} \u00b7 ${ttftStr} \u00b7 ${energyStr}${suffix}`;
+    return `${tokStr} \u00b7 ${ttftStr} \u00b7 ${energyStr}${suffix}${badgeText}`;
   }
   const costStr = cost != null && mwh != null ? `$${cost.toFixed(2)}/1k` : "\u2014";
-  return `${energyStr} \u00b7 ${costStr} \u00b7 ${tokStr}${suffix}`;
+  return `${energyStr} \u00b7 ${costStr} \u00b7 ${tokStr}${suffix}${badgeText}`;
 }
 
 /**
@@ -148,6 +153,7 @@ export function buildModelTooltipMd(
     now?: Date;
     thinking?: ThinkingInfo | null;
     sortOrder?: SortOrder;
+    capabilities?: ModelCapabilityInfo | null;
   },
 ): string {
   const q = v.quote;
@@ -226,6 +232,9 @@ export function buildModelTooltipMd(
   }
 
   if (opts.thinking) lines.push("", formatThinkingLine(opts.thinking));
+
+  const capSection = capabilityTooltipSection(opts.capabilities ?? null);
+  if (capSection) lines.push("", capSection);
 
   if (opts.fetchedAt) {
     const age = humanizeAge(opts.fetchedAt, opts.now);
@@ -348,6 +357,13 @@ export function resolveModelRefArg(arg: unknown): string | null {
     return id === "" ? null : id;
   }
   return null;
+}
+
+export function resolveCopySlugArg(arg: unknown): string | null {
+  const ref = resolveModelRefArg(arg);
+  if (!ref) return null;
+  const slug = ref.startsWith("flex:") ? ref.slice("flex:".length) : ref;
+  return slug === "" ? null : slug;
 }
 
 /**

@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://open-vsx.org/extension/Legesus/neuraldash"><img src="https://img.shields.io/open-vsx/v/Legesus/neuraldash?label=Open%20VSX&color=%2314b8a6" alt="Open VSX Version"></a>
   <a href="https://open-vsx.org/extension/Legesus/neuraldash"><img src="https://img.shields.io/open-vsx/dt/Legesus/neuraldash?label=Downloads&color=blueviolet" alt="Open VSX Downloads"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=Legesus.neuraldash"><img src="https://vsmarketplacebadges.dev/version-short/Legesus.neuraldash.svg?label=Marketplace&colorB=007ACC" alt="VS Marketplace Version"></a>
   <a href="https://github.com/Legesus/neuraldash/releases"><img src="https://img.shields.io/github/v/release/Legesus/neuraldash?label=Release&color=blue" alt="GitHub Release"></a>
   <a href="https://github.com/Legesus/neuraldash/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"></a>
 </p>
@@ -54,6 +55,11 @@ Install NeuralDash from the [Open VSX Registry](https://open-vsx.org/extension/L
 - **3-mode sort** (`NeuralDash: Set Sort Order`): **Bang for Buck** (`throughput p50 ÷ energy`, default), **Fastest** (`throughput p50` desc, TTFT tiebreak), and **Lowest Price** (`energy` asc, cost tiebreak). Applies to both main models and Flex tiers.
 - Status bar — shows `neuraldash.myModel` when set, or pins the `#1` model under the active sort mode as `⚡ <name> · <p50> tok/s · <energy> (<mode>)`.
 - Flex tiers — Neuralwatt's flex-tier models retrieved live from the catalog, sorted by the active mode and inspectable in the `48h Trend` view at subsidized energy.
+- **What Changed** — a `Changes since <time>` section lists models Added to or Removed from the board, models that Joined or Left Flex, and price changes from `https://api.neuralwatt.com/v1/models`, compared against the last time you marked them seen. The activity-bar icon shows the same count as a badge. Right-click the section for `Mark all as seen`.
+- **Drift** — your `myModel` and pinned models are flagged when right-now energy differs from their 7-day typical by more than `neuraldash.changes.driftThresholdPct`. Drift clears itself when energy comes back within the threshold.
+- **Opt-in alerts** — with `neuraldash.changes.notify` on, at most one pop-up per poll about your watched models, with `Show` and `Mute for today`.
+- **Pinned models** — right-click a row to `Pin Model`; pinned models float to the top of the Energy Board.
+- **Capability badges** — vision / tools / json / audio, context window and effort, shown in row descriptions and tooltips.
 - Polling with SHA-256 change detection, 30s timeout, failure backoff (cap 120 min).
 
 > **Note:** NeuralDash is unofficial and reads the public NeuralWatt energy-pricing page directly (energy pricing is HTML-only; the model catalog comes from Neuralwatt's public `/v1/models` API). If the page's structure changes, parsing may need an update — the board keeps serving its last cached data meanwhile.
@@ -67,6 +73,13 @@ Install NeuralDash from the [Open VSX Registry](https://open-vsx.org/extension/L
 | `neuraldash.preferredBand` | `typical` | Basis for ranking: `typical` \| `auto` \| `0-256` \| `256-1k` \| `1k-4k` \| `4k-16k` \| `16k-64k` \| `64k-256k` \| `256k-1M` |
 | `neuraldash.myModel` | `""` | Model slug shown in status bar |
 | `neuraldash.scoresOverridePath` | `""` | Absolute path to JSON overriding `data/scores.json` (user-wins per slug) |
+| `neuraldash.colorScale` | `true` | Colour board row icons green → yellow → red by energy (cheap = green) |
+| `neuraldash.showFlexTiers` | `true` | Show the Flex tiers section |
+| `neuraldash.pinnedModels` | `[]` | Model slugs floated to the top of the Energy Board |
+| `neuraldash.showCapabilityBadges` | `true` | Show capability and spec badges in rows and tooltips |
+| `neuraldash.changes.enabled` | `true` | Show the Changes section and activity-bar badge |
+| `neuraldash.changes.driftThresholdPct` | `25` (min `0`) | Percent from 7-day typical energy at which a watched model counts as drifting |
+| `neuraldash.changes.notify` | `false` | Opt-in pop-up (at most one per poll) when a watched model changes or drifts |
 
 ## Scores
 
@@ -93,9 +106,12 @@ Bundled and override scores take precedence over live ECI scores. `data/scores.j
 - `NeuralDash: Set Sort Order` (`Bang for Buck` / `Fastest` / `Lowest Price`)
 - `Pick Best Value`
 - `Set My Model`
-- `Open 48h Trend Chart` (also via row right-click and the tooltip link)
-- `Copy Model Slug` (via the tooltip link)
+- `Show 48h Trend` (also via row right-click and the tooltip link)
+- `Copy Model Slug` (row right-click and the tooltip link)
+- `Pin Model` / `Unpin Model` (row right-click)
+- `Mark all as seen` (Changes section right-click)
 - `Open Pricing Page`
+- `Debug Flex Catalog` / `Debug Tooltip Markdown` (diagnostics)
 
 ## Flex tiers (live catalog)
 
@@ -105,7 +121,7 @@ cycle from `https://api.neuralwatt.com/v1/models` and the energy-pricing perform
 from those documents — nothing is hardcoded, so the section follows the portal as models rotate.
 Pricing provenance is labeled per row: exact alias → models.dev alias → `N× derived` (multiplier
 harvested from the catalog) → portal `/models` card → TBD with a reason. The tooltip `Source`
-row names the exact documents and fetch times, and `NeuralDash: Debug Flex` dumps the full
+row names the exact documents and fetch times, and `NeuralDash: Debug Flex Catalog` dumps the full
 evidence chain. Catalog failures are silent — the board never waits on or reports them.
 
 ## Development

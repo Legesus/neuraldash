@@ -18,10 +18,10 @@ Everything above is **enumerated from fetched documents at runtime** (`/v1/model
 
 ## Commands
 
-- `npm run compile` — `tsc -p .`
-- `npm test` — compiles, then `node --test out/test/*.test.js` (23 suites, ~300 tests; plain `node:test`, no VS Code host needed)
-- `npm run watch` — tsc watch
-- No linter is configured. `npm test` is the gate.
+- `npm test` is the gate (plain `node:test`, no VS Code host); CI runs it on every push.
+- Run `npm run lint` for lint checks; see [CODING_STANDARDS.md](CODING_STANDARDS.md) for coding guidance.
+- Compile with `npm run compile`, which uses the repo's pinned TypeScript; a global `tsc` may be a different major version.
+- Data or display bug: `npm run compile && node scripts/capture-sources.mjs [id]` saves the live sources to `.scratch/sources/` and prints each board row's name at every rung of the `displayNames.ts` ladder.
 
 ## Architecture
 
@@ -60,7 +60,8 @@ The board is scraped from Neuralwatt's **energy-pricing HTML page**; energy pric
 ## Packaging & publishing
 
 - vsce gotchas hit here: README images require the `repository` field; CHANGELOG gets lowercased in the package; LICENSE is renamed `LICENSE.txt` inside the VSIX; untracked dot-dirs get swept into the package — keep `.vscodeignore` current.
-- Publishing flow: bump version → CHANGELOG → `vsce package` → GitHub Release → Open VSX (web dialog or `ovsx`). The Marketplace listing is blocked on Microsoft's "suspicious content" flag (manual review via VSMarketplace@microsoft.com) — do not retry rapid re-uploads.
+- Publishing flow: bump version → update docs (README features/config/commands, CHANGELOG, `docs/preview.png`) → `npm run package` → GitHub Release → Open VSX (web dialog or `ovsx`). The Marketplace listing is blocked on Microsoft's "suspicious content" flag (manual review; contact under "After a flag" below) — do not retry rapid re-uploads.
+- `docs/preview.png` is generated: `npm run preview` renders live sources through the compiled frontend builders (`scripts/render-preview.mjs`). When a release changes the sidebar's look, mirror the new rows or labels from `src/ui/treeProvider.ts` in that script.
 
 ### Marketplace scanner hygiene
 
@@ -87,3 +88,13 @@ The Marketplace runs an automated malware scan on every upload, and false positi
 - TreeItem hover images never render in any data-URI form — data belongs in a webview panel (see `chartPanel.ts`).
 - There are **two tooltip assembly paths** (model rows and flex rows). Any hover/markdown change must be applied to both.
 - Trusted-tooltip markdown must HTML-escape `& < >`; `span style` regexes need the trailing semicolon; force-encode `(` `)` as `%28`/`%29` in data URIs.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

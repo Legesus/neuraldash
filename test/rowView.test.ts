@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Sparkline48h } from "../src/core/types";
 import { basisToSvgUri, computeSeverityScale } from "../src/core/color";
 import { sparklineIconSvg } from "../src/core/sparkline";
-import { modelRowDescription, sparklineTooltipRow, rowIconSvg, tooltipFooter, resolveSlugArg, resolveModelRefArg, buildModelTooltipMd, buildSparklineImgTag, encodeCommandArg } from "../src/core/rowView";
+import { modelRowDescription, sparklineTooltipRow, rowIconSvg, tooltipFooter, resolveSlugArg, resolveModelRefArg, resolveCopySlugArg, buildModelTooltipMd, buildSparklineImgTag, encodeCommandArg } from "../src/core/rowView";
 
 const SCALE = computeSeverityScale([10, 100, 1000]);
 
@@ -379,6 +379,13 @@ describe("rowView — resolveModelRefArg (openModelChart shapes)", () => {
     assert.equal(resolveModelRefArg({ id: "" }), null);
     assert.equal(resolveModelRefArg(""), null);
   });
+
+  it("resolveCopySlugArg strips flex: prefix from flex TreeItem ids", () => {
+    assert.equal(resolveCopySlugArg({ id: "flex:model-a-flex" }), "model-a-flex");
+    assert.equal(resolveCopySlugArg({ id: "model-a" }), "model-a");
+    assert.equal(resolveCopySlugArg({ slug: "model-a-flex" }), "model-a-flex");
+    assert.equal(resolveCopySlugArg({ id: "flex:" }), null);
+  });
 });
 
 describe("manifest — openModelChart command shape", () => {
@@ -388,13 +395,21 @@ describe("manifest — openModelChart command shape", () => {
     assert.ok((pkg.activationEvents as string[]).includes("onCommand:neuraldash.openModelChart"), "activation event");
     const cmd = (pkg.contributes.commands as { command: string }[]).find((c) => c.command === "neuraldash.openModelChart");
     assert.ok(cmd, "command registered");
-    const menus = pkg.contributes.menus["view/item/context"] as { command: string; when: string }[];
+    const menus = pkg.contributes.menus["view/item/context"] as { command: string; when: string; group?: string }[];
     const chartMenus = menus.filter((m) => m.command === "neuraldash.openModelChart");
-    assert.equal(chartMenus.length, 2, "inline + navigation entries");
+    assert.equal(chartMenus.length, 1, "navigation context menu entry only (row click already opens chart)");
+    assert.equal(chartMenus[0]!.group, "navigation");
     for (const m of chartMenus) {
       assert.ok(m.when.includes("view == neuralwatt.board"), "board view gate");
       assert.ok(m.when.includes("viewItem == model"), "model viewItem gate");
       assert.ok(m.when.includes("flex.model"), "flex rows included");
     }
+    const copyCmd = (pkg.contributes.commands as { command: string; icon?: string }[]).find((c) => c.command === "neuraldash.copySlug");
+    assert.equal(copyCmd?.icon, "$(copy)", "copySlug has inline icon");
+    const copyInline = menus.find((m) => m.command === "neuraldash.copySlug" && m.group?.startsWith("inline"));
+    assert.ok(copyInline, "copySlug is an inline row action");
+    assert.ok(copyInline.when.includes("view == neuralwatt.board") && copyInline.when.includes("viewItem == model") && copyInline.when.includes("flex.model"));
+    const pricingCmd = (pkg.contributes.commands as { command: string; icon?: string }[]).find((c) => c.command === "neuraldash.openPricingPage");
+    assert.ok(pricingCmd?.icon, "openPricingPage has icon so it never renders as inline text");
   });
 });

@@ -4,3 +4,4 @@ out/
 tmp_models_dev_api.json
 .codegraph/
 .DS_Store
+.scratch/sources/

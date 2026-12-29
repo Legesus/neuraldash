@@ -9,6 +9,8 @@ import { RegistryCacheManager } from "./core/registryCache";
 import type { RegistryCacheData } from "./core/registryCache";
 import { FlexCatalogCacheManager } from "./core/flexCatalogCache";
 import type { FlexCatalogCacheData } from "./core/flexCatalogCache";
+import { ChangesBaselineManager } from "./core/changes";
+import type { ChangesBaselineData } from "./core/changes";
 import { NeuralwattProvider } from "./providers/neuralwattProvider";
 import { ModelsDevRegistryProvider } from "./providers/modelsDevProvider";
 import { NeuralwattModelsProvider } from "./providers/neuralwattModelsProvider";
@@ -17,7 +19,8 @@ import { rankQuotes, bestValueSlug } from "./core/ranking";
 import { applyDisplayNames } from "./core/displayNames";
 import { mergedScores, resolveBundledScoresPath } from "./core/scores";
 import { eciScoreTable } from "./core/eciScores";
-import { resolveSlugArg, buildModelTooltipMd, resolveModelRefArg } from "./core/rowView";
+import { buildModelTooltipMd, resolveModelRefArg, resolveCopySlugArg } from "./core/rowView";
+import { addPinnedSlug, removePinnedSlug } from "./core/pinned";
 import { ChartViewProvider, CHART_VIEW_ID } from "./ui/chartView";
 import { NEURALWATT_URL } from "./providers/neuralwattProvider";
 
@@ -38,6 +41,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const registryStore = new RegistryCacheManager(registryStorage);
   const flexStorage = createVsCodeStorage<FlexCatalogCacheData>(storagePath, fsImpl as never, "flex-catalog-cache.json");
   const flexStore = new FlexCatalogCacheManager(flexStorage);
+  const changesStorage = createVsCodeStorage<ChangesBaselineData>(storagePath, fsImpl as never, "changes-baseline.json");
+  const changesStore = new ChangesBaselineManager(changesStorage);
 
   const tree = new BoardTreeProvider(context);
   const treeView = vscode.window.createTreeView("neuralwatt.board", {
@@ -48,7 +53,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const statusBar = new StatusBarController();
   context.subscriptions.push(treeView, statusBar as unknown as vscode.Disposable);
 
-  const controller = new Controller(context, provider, registryProvider, flexProvider, cache, registryStore, flexStore, tree, statusBar, treeView, context.extensionPath);
+  const controller = new Controller(context, provider, registryProvider, flexProvider, cache, registryStore, flexStore, changesStore, tree, statusBar, treeView, context.extensionPath);
   context.subscriptions.push({ dispose: () => controller.dispose() });
   void controller.activate();
 
@@ -103,6 +108,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("neuraldash.openPricingPage", async () => {
       await vscode.env.openExternal(vscode.Uri.parse(NEURALWATT_URL));
     }),
+    vscode.commands.registerCommand("neuraldash.markAllSeen", async () => {
+      await controller.markAllSeen();
+    }),
     vscode.commands.registerCommand("neuraldash.debugTooltip", async () => {
       // Diagnostic: capture the EXACT tooltip markdown string (md.value) the
       // tree assigns to a hover. OutputChannel-only: the hover is text-only by
@@ -114,6 +122,7 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
       const v = board.valued[0]!;
+      const badgesOn = vscode.workspace.getConfiguration("neuraldash").get<boolean>("showCapabilityBadges", true);
       const md = buildModelTooltipMd(
         v,
         {
@@ -122,6 +131,7 @@ export function activate(context: vscode.ExtensionContext): void {
           pricingUrl: NEURALWATT_URL,
           tariff: board.tariff,
           thinking: board.thinking.get(v.quote.slug) ?? null,
+          capabilities: badgesOn ? (board.capabilities.get(v.quote.slug) ?? null) : null,
         },
       );
       const channel = vscode.window.createOutputChannel("NeuralDash Debug");
@@ -147,13 +157,33 @@ export function activate(context: vscode.ExtensionContext): void {
       channel.show();
     }),
     vscode.commands.registerCommand("neuraldash.copySlug", async (arg: unknown) => {
-      const slug = resolveSlugArg(arg);
+      const slug = resolveCopySlugArg(arg);
       if (!slug) {
-        void vscode.window.showInformationMessage("Copy Slug: use from a board row tooltip");
+        void vscode.window.showInformationMessage("Copy Slug: use from a board row or tooltip");
         return;
       }
       await vscode.env.clipboard.writeText(slug);
       vscode.window.setStatusBarMessage(`Copied slug: ${slug}`, 2000);
+    }),
+    vscode.commands.registerCommand("neuraldash.pinModel", async (arg: unknown) => {
+      const slug = resolveCopySlugArg(arg);
+      if (!slug) return;
+      const cfg = vscode.workspace.getConfiguration("neuraldash");
+      const current = cfg.get<string[]>("pinnedModels", []);
+      const next = addPinnedSlug(current, slug);
+      if (next.length !== current.length) {
+        await cfg.update("pinnedModels", next, vscode.ConfigurationTarget.Global);
+      }
+    }),
+    vscode.commands.registerCommand("neuraldash.unpinModel", async (arg: unknown) => {
+      const slug = resolveCopySlugArg(arg);
+      if (!slug) return;
+      const cfg = vscode.workspace.getConfiguration("neuraldash");
+      const current = cfg.get<string[]>("pinnedModels", []);
+      const next = removePinnedSlug(current, slug);
+      if (next.length !== current.length) {
+        await cfg.update("pinnedModels", next, vscode.ConfigurationTarget.Global);
+      }
     }),
     vscode.commands.registerCommand("neuraldash.openModelChart", async (arg: unknown) => {
       const slug = resolveModelRefArg(arg);

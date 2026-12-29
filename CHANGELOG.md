@@ -2,6 +2,19 @@
 
 All notable changes to NeuralDash are documented here.
 
+## 0.7.5 — 2026-12-12
+
+What Changed, pinning, and capability badges:
+
+- **Changes section** — "Changes since <time>" lists models Added to or Removed from the board, models that Joined or Left Flex, and price changes from `https://api.neuralwatt.com/v1/models`, diffed against an acknowledged baseline kept in extension storage. `NeuralDash: Mark all as seen` (section context menu) resets the baseline. Toggle with `neuraldash.changes.enabled`.
+- **Drift** — your `myModel` and pinned models flag when right-now energy differs from 7-day typical by more than `neuraldash.changes.driftThresholdPct` (default 25%). Drift clears itself when energy returns within the threshold.
+- **Activity-bar badge** — the NeuralDash icon shows the same count as the Changes section header.
+- **Opt-in pop-ups** — `neuraldash.changes.notify` (off by default) shows at most one pop-up per poll about watched models, with Show and Mute for today.
+- **Pinned models** — `Pin Model` / `Unpin Model` float models to the top of the Energy Board (`neuraldash.pinnedModels`).
+- **Capability badges** — vision/tools/json/audio, context window, and effort badges in row descriptions and tooltips (`neuraldash.showCapabilityBadges`).
+- **Copy Slug** row action.
+- **Fix:** performance metrics from `https://portal.neuralwatt.com/energy-pricing?view=performance` parse again now that the page groups thousands (`1,013 tok/s`); previously the whole perf view failed to parse.
+
 ## 0.7.1 — 2026-11-13
 
 README & registry presentation update:

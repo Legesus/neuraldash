@@ -12,6 +12,7 @@ tmp_models_dev_api.json
 **/*.ts
 
 # design scratch + local artifacts (never ship)
+.scratch/**
 media/concept-*.svg
 .prototype-png/**
 *.log
@@ -26,3 +27,9 @@ AGENTS.md
 CONTRIBUTING.md
 WRITEUP.md
 docs/**
+video/**
+eslint.config.mjs
+knip.json
+CODING_STANDARDS.md
+package-lock.json
+GLOSSARY.md

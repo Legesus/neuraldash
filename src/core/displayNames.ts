@@ -42,12 +42,15 @@ function cleanName(x: unknown): string | null {
   return t === "" ? null : t;
 }
 
-/** First-writer-wins insert: blank keys and blank names never create an entry. */
+/**
+ * First-writer-wins insert: blank keys, blank names, and names that merely
+ * echo the key never create an entry, so the next rung (or rung 4) fills in.
+ */
 function setIfAbsent(out: Map<string, string>, key: unknown, name: unknown): void {
   if (typeof key !== "string" || key === "") return;
   if (out.has(key)) return;
   const clean = cleanName(name);
-  if (clean == null) return;
+  if (clean == null || clean === key) return;
   out.set(key, clean);
 }
 
@@ -139,4 +142,31 @@ export function applyDisplayNames(
     }
     return v;
   });
+}
+
+export function withBoardNames(
+  names: ReadonlyMap<string, string>,
+  valued: readonly ValuedQuote[],
+): ReadonlyMap<string, string> {
+  const out = new Map(names);
+  for (const v of valued) out.set(v.quote.slug, v.quote.displayName);
+  return out;
+}
+
+export function resolveDisplayName(slug: string, names: ReadonlyMap<string, string>): string {
+  return names.get(slug) ?? formatSlugForDisplay(slug);
+}
+
+export function resolveFlexDisplayName(baseSlug: string, names: ReadonlyMap<string, string>): string {
+  const name = names.get(`${baseSlug}-flex`) ?? resolveDisplayName(baseSlug, names);
+  return `${name.replace(/\s+(?:\(flex\)|flex)$/i, "")} (flex)`;
+}
+
+export function resolvePriceDisplayName(
+  change: { slug: string; baseSlug: string },
+  names: ReadonlyMap<string, string>,
+): string {
+  return change.slug === change.baseSlug
+    ? resolveDisplayName(change.slug, names)
+    : resolveFlexDisplayName(change.baseSlug, names);
 }

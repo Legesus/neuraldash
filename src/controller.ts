@@ -17,9 +17,17 @@ import { parseFlexPerfView } from "./core/flexPerf";
 import type { FlexPerfDoc } from "./core/flexPerf";
 import { parseFlexCatalogCards } from "./core/flexCatalogCards";
 import type { FlexCardsDoc } from "./core/flexCatalogCards";
-import { buildDisplayNameMap, applyDisplayNames } from "./core/displayNames";
+import { buildDisplayNameMap, applyDisplayNames, withBoardNames } from "./core/displayNames";
 import { buildThinkingMap } from "./core/thinking";
+import { buildCapabilityMap } from "./core/capabilities";
 import { FlexCatalogCacheManager } from "./core/flexCatalogCache";
+import { ChangesBaselineManager, captureBoardState, captureFlexState, capturePricesState, changesSection, planBaselineUpdate } from "./core/changes";
+import type { BoardState, ChangesBaselineData, FlexCapture, PriceCapture } from "./core/changes";
+import { collectWatchedSlugs, computeDrift, normalizeDriftThresholdPct, DEFAULT_DRIFT_THRESHOLD_PCT } from "./core/drift";
+import type { DriftRow } from "./core/drift";
+import { decideNotification, nextLocalMidnight } from "./core/notify";
+import type { ChangesSection } from "./core/changes";
+import { normalizePinnedSlugs } from "./core/pinned";
 import { eciScoreTable, isEciDoc } from "./core/eciScores";
 import type { EciDoc } from "./core/eciScores";
 import { fetchEpochEci } from "./providers/epochProvider";
@@ -29,6 +37,11 @@ import { NEURALWATT_URL } from "./providers/neuralwattProvider";
 
 const ECI_STATE_KEY = "neuraldash.eciDoc";
 const PERF_STATE_KEY = "neuraldash.perfDoc";
+const NOTIFY_MUTE_KEY = "neuraldash.notifyMuteUntil";
+const NOTIFY_DRIFT_KEY = "neuraldash.notifyAlertedDrift";
+const NOTIFY_CHANGES_KEY = "neuraldash.notifyAlertedChanges";
+const NOTIFY_SHOW_BUTTON = "Show";
+const NOTIFY_MUTE_BUTTON = "Mute for today";
 const ECI_REFRESH_MS = 24 * 60 * 60 * 1000;
 
 const SORT_TITLES: Record<SortOrder, string> = {
@@ -58,6 +71,11 @@ export class Controller {
   private eciDoc: EciDoc | null = null;
   private eciFetching = false;
   private perfDoc: PerfMetricsDoc | null = null;
+  private changesSeq = 0;
+  private changesCapture: BoardState | null = null;
+  private changeNames: ReadonlyMap<string, string> = new Map();
+  private boardPresent = true;
+  private notifyLock: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -67,6 +85,7 @@ export class Controller {
     private readonly cache: CacheManager,
     private readonly registryStore: RegistryCacheManager,
     private readonly flexStore: FlexCatalogCacheManager,
+    private readonly changesStore: ChangesBaselineManager,
     private readonly tree: BoardTreeProvider,
     private readonly statusBar: StatusBarController,
     private readonly treeView: vscode.TreeView<vscode.TreeItem>,
@@ -143,12 +162,25 @@ export class Controller {
           this.backoffMin = this.pollMin; // reset backoff
           this.schedule(this.pollMin);
         }
+        if (e.affectsConfiguration("neuraldash.changes.enabled")) {
+          this.changesSeq++;
+          if (!this.changesEnabled()) {
+            this.changesCapture = null;
+            this.tree.setChanges(null);
+            this.tree.setDrift([]);
+            this.updateChangesBadge();
+          }
+        }
         if (
           e.affectsConfiguration("neuraldash.tariffPerKWh") ||
           e.affectsConfiguration("neuraldash.preferredBand") ||
           e.affectsConfiguration("neuraldash.scoresOverridePath") ||
           e.affectsConfiguration("neuraldash.colorScale") ||
-          e.affectsConfiguration("neuraldash.showFlexTiers")
+          e.affectsConfiguration("neuraldash.showFlexTiers") ||
+          e.affectsConfiguration("neuraldash.showCapabilityBadges") ||
+          e.affectsConfiguration("neuraldash.pinnedModels") ||
+          e.affectsConfiguration("neuraldash.changes.enabled") ||
+          e.affectsConfiguration("neuraldash.changes.driftThresholdPct")
         ) {
           // re-render from cached snapshot
           void this.rerenderFromCache();
@@ -175,10 +207,11 @@ export class Controller {
 
   private async rerenderFromCache(): Promise<void> {
     const cached = await this.cache.load();
-    if (cached.snapshot) this.render(cached.snapshot);
+    if (cached.snapshot) this.render(cached.snapshot, this.boardPresent);
+    else if (!this.boardPresent) void this.refreshChanges(null, false, null, null);
   }
 
-  private render(snapshot: Snapshot): void {
+  private render(snapshot: Snapshot, boardPresent = true, allowNotify = false): void {
     const tariff = this.readTariff();
     const preferred = this.readPreferredBand();
     const bundledPath = resolveBundledScoresPath(this.extensionRoot);
@@ -191,22 +224,174 @@ export class Controller {
     // Board display names: re-attach the publisher's proper label (the board
     // page serves raw ids) by joining the three already-fetched flex docs.
     // Non-mutating — the cached snapshot keeps the scraped titles.
-    const enriched = applyDisplayNames(
-      valued,
-      buildDisplayNameMap(this.flexV1DocCache, this.registryCache, this.flexCardsDocCache),
-    );
+    const fetchedNames = this.boardDisplayNames();
+    const enriched = applyDisplayNames(valued, fetchedNames);
+    this.changeNames = withBoardNames(fetchedNames, enriched);
     const thinking = buildThinkingMap(this.flexV1DocCache);
+    const capabilities = buildCapabilityMap(this.flexV1DocCache);
 
-    // Flex catalog per render: document membership + registry enrichment + board slugs
     const showFlex = vscode.workspace.getConfiguration("neuraldash").get<boolean>("showFlexTiers", true);
-    const flexList: FlexEntry[] = showFlex
-      ? buildFlexCatalog(this.flexV1DocCache, this.flexPerfDocCache, this.flexCardsDocCache, this.registryCache, new Set(snapshot.quotes.map((q) => q.slug)))
-      : [];
+    const flexCatalog = buildFlexCatalog(this.flexV1DocCache, this.flexPerfDocCache, this.flexCardsDocCache, this.registryCache, new Set(snapshot.quotes.map((q) => q.slug)));
+    const flexList: FlexEntry[] = showFlex ? flexCatalog : [];
 
-    this.tree.setData(snapshot, enriched, best, tariff, flexList, this.registrySource, this.flexSources(), thinking, this.perfDoc);
+    this.tree.setData(snapshot, enriched, best, tariff, flexList, this.registrySource, this.flexSources(), thinking, this.perfDoc, capabilities, this.changeNames);
     this.treeView.title = SORT_TITLES[sortOrder];
     const myModel = vscode.workspace.getConfiguration("neuraldash").get<string>("myModel", "");
     this.statusBar.update(myModel, enriched, sortOrder);
+    const flexCapture = captureFlexState(flexCatalog, this.flexV1DocCache !== null || this.flexPerfDocCache !== null);
+    const priceCapture = capturePricesState(this.flexV1DocCache);
+    void this.refreshChanges(snapshot, boardPresent, flexCapture, priceCapture, allowNotify);
+  }
+
+  private changesEnabled(): boolean {
+    return vscode.workspace.getConfiguration("neuraldash").get<boolean>("changes.enabled", true);
+  }
+
+  private changesStale(seq: number): boolean {
+    return seq !== this.changesSeq || !this.changesEnabled();
+  }
+
+  private updateChangesBadge(): void {
+    this.treeView.badge = this.tree.changesBadge();
+  }
+
+  private driftRows(snapshot: Snapshot | null, boardPresent: boolean): DriftRow[] {
+    if (!snapshot || !boardPresent || !this.changesEnabled()) return [];
+    const cfg = vscode.workspace.getConfiguration("neuraldash");
+    const watched = collectWatchedSlugs(
+      cfg.get<string>("myModel", ""),
+      normalizePinnedSlugs(cfg.get<string[]>("pinnedModels", [])),
+    );
+    const threshold = normalizeDriftThresholdPct(
+      cfg.get<number>("changes.driftThresholdPct", DEFAULT_DRIFT_THRESHOLD_PCT),
+    );
+    return computeDrift(snapshot.quotes, watched, threshold);
+  }
+
+  private async refreshChanges(
+    snapshot: Snapshot | null,
+    boardPresent: boolean,
+    flex: FlexCapture | null,
+    prices: PriceCapture | null,
+    allowNotify = false,
+  ): Promise<void> {
+    const seq = ++this.changesSeq;
+    const drift = this.driftRows(snapshot, boardPresent);
+    this.tree.setDrift(drift);
+    this.updateChangesBadge();
+    if (!boardPresent) this.changesCapture = null;
+    if (!this.changesEnabled()) {
+      this.changesCapture = null;
+      this.tree.setChanges(null);
+      this.updateChangesBadge();
+      return;
+    }
+    let baseline: ChangesBaselineData;
+    try {
+      baseline = await this.changesStore.load();
+    } catch {
+      return;
+    }
+    if (this.changesStale(seq)) return;
+    const current = snapshot ? captureBoardState(snapshot.quotes, boardPresent, snapshot.fetchedAt, flex, prices) : null;
+    const plan = planBaselineUpdate(current, baseline.board);
+    if (plan.kind === "replace") {
+      try {
+        await this.changesStore.save(plan.baseline);
+      } catch {
+        return;
+      }
+      if (this.changesStale(seq)) return;
+      this.changesCapture = plan.baseline;
+      this.tree.setChanges(null);
+      this.updateChangesBadge();
+      if (allowNotify) void this.maybeNotify(seq, drift, null);
+      return;
+    }
+    if (plan.kind === "adopt") {
+      try {
+        await this.changesStore.save(plan.baseline);
+      } catch {
+        return;
+      }
+      if (this.changesStale(seq)) return;
+    }
+    this.changesCapture = plan.kind === "ignore" ? null : current;
+    const section = changesSection(current, plan.kind === "adopt" ? plan.baseline : baseline.board);
+    this.tree.setChanges(section);
+    this.updateChangesBadge();
+    if (allowNotify && plan.kind !== "ignore") void this.maybeNotify(seq, drift, section);
+  }
+
+  async markAllSeen(): Promise<void> {
+    if (!this.changesEnabled()) return;
+    const acknowledged = this.changesCapture;
+    if (!acknowledged || !acknowledged.boardPresent) return;
+    const seq = ++this.changesSeq;
+    try {
+      await this.changesStore.save(acknowledged);
+    } catch {
+      return;
+    }
+    if (this.changesStale(seq)) return;
+    this.changesCapture = acknowledged;
+    this.tree.setChanges(null);
+    this.updateChangesBadge();
+    await this.runInNotifyLock(async () => {
+      try {
+        await this.context.globalState.update(NOTIFY_CHANGES_KEY, []);
+      } catch {
+        return;
+      }
+    });
+  }
+
+  private notifyEnabled(): unknown {
+    return vscode.workspace.getConfiguration("neuraldash").get<unknown>("changes.notify", false);
+  }
+
+  private runInNotifyLock(task: () => Promise<void>): Promise<void> {
+    const next = this.notifyLock.then(task);
+    this.notifyLock = next.catch(() => undefined);
+    return next;
+  }
+
+  private async maybeNotify(seq: number, drift: readonly DriftRow[], section: ChangesSection | null): Promise<void> {
+    try {
+      let message: string | null = null;
+      await this.runInNotifyLock(async () => {
+        const notifySetting = this.notifyEnabled();
+        if (this.changesStale(seq) || notifySetting !== true) return;
+        const cfg = vscode.workspace.getConfiguration("neuraldash");
+        const watched = collectWatchedSlugs(
+          cfg.get<string>("myModel", ""),
+          normalizePinnedSlugs(cfg.get<string[]>("pinnedModels", [])),
+        );
+        const decision = decideNotification({
+          section,
+          driftRows: drift,
+          names: this.changeNames,
+          watched,
+          notifyEnabled: notifySetting,
+          now: Date.now(),
+          muteUntil: this.context.globalState.get<unknown>(NOTIFY_MUTE_KEY),
+          alertedDrift: this.context.globalState.get<unknown>(NOTIFY_DRIFT_KEY),
+          alertedChanges: this.context.globalState.get<unknown>(NOTIFY_CHANGES_KEY),
+        });
+        await this.context.globalState.update(NOTIFY_DRIFT_KEY, decision.alertedDrift);
+        await this.context.globalState.update(NOTIFY_CHANGES_KEY, decision.alertedChanges);
+        if (decision.notification) message = decision.notification.message;
+      });
+      if (message === null || !this.changesEnabled() || this.notifyEnabled() !== true) return;
+      const pick = await vscode.window.showInformationMessage(message, NOTIFY_SHOW_BUTTON, NOTIFY_MUTE_BUTTON);
+      if (pick === NOTIFY_MUTE_BUTTON) {
+        await this.context.globalState.update(NOTIFY_MUTE_KEY, nextLocalMidnight(Date.now()));
+      } else if (pick === NOTIFY_SHOW_BUTTON) {
+        await vscode.commands.executeCommand("neuralwatt.board.focus");
+      }
+    } catch {
+      return;
+    }
   }
 
   refreshStatusBar(): void {
@@ -254,8 +439,9 @@ export class Controller {
       if (result.notModified) {
         // 304
         await this.cache.saveNotModified();
+        this.boardPresent = true;
         const fresh = await this.cache.load();
-        if (fresh.snapshot) this.render(fresh.snapshot);
+        if (fresh.snapshot) this.render(fresh.snapshot, true, true);
         this.backoffMin = this.pollMin;
         this.tree.setMessage(null);
         this.treeView.message = undefined;
@@ -267,7 +453,8 @@ export class Controller {
         const etagOut = result.etag ?? null;
         const etagToSave = etagOut ?? etag ?? null;
         await this.cache.saveSnapshot(result.snapshot, etagToSave);
-        this.render(result.snapshot);
+        this.boardPresent = true;
+        this.render(result.snapshot, true, true);
         this.backoffMin = this.pollMin;
         this.tree.setMessage(null);
         this.treeView.message = undefined;
@@ -283,8 +470,12 @@ export class Controller {
       this.tree.setMessage(msg);
       // keep stale render
       const stale = await this.cache.load();
-      if (stale.snapshot) this.render(stale.snapshot);
-      else this.tree.refresh();
+      this.boardPresent = false;
+      if (stale.snapshot) this.render(stale.snapshot, false);
+      else {
+        void this.refreshChanges(null, false, null, null);
+        this.tree.refresh();
+      }
 
       this.backoffMin = Math.min(120, this.backoffMin * 2);
       this.schedule(this.backoffMin);
@@ -498,7 +689,7 @@ export class Controller {
   private async rerenderFlexFromCache(): Promise<void> {
     try {
       const cached = await this.cache.load();
-      if (cached.snapshot) this.render(cached.snapshot);
+      if (cached.snapshot) this.render(cached.snapshot, this.boardPresent);
     } catch {
       // render path already null-safe; never let the registry break the board
     }

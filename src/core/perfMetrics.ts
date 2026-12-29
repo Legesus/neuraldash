@@ -50,14 +50,18 @@ function isMissingCell(text: string): boolean {
 }
 
 function toMs(numStr: string, unit: string): number {
-  const val = parseFloat(numStr);
+  const val = parseGroupedNumber(numStr);
   if (!Number.isFinite(val)) return NaN;
   return unit.toLowerCase() === "s" ? Math.round(val * 1000) : Math.round(val);
 }
 
+function parseGroupedNumber(text: string): number {
+  return parseFloat(text.replace(/,/g, ""));
+}
+
 function parseLatencyPair(text: string, label: string): P50P95 | null {
   if (isMissingCell(text)) return null;
-  const m = text.match(/([\d.]+)\s*(ms|s)\s*[·\u00b7]\s*([\d.]+)\s*(ms|s)/i);
+  const m = text.match(/([\d.,]+)\s*(ms|s)\s*[·\u00b7]\s*([\d.,]+)\s*(ms|s)/i);
   if (!m) throw new ParseError(`Malformed ${label} cell: "${text}"`);
   const p50 = toMs(m[1]!, m[2]!);
   const p95 = toMs(m[3]!, m[4]!);
@@ -69,10 +73,10 @@ function parseLatencyPair(text: string, label: string): P50P95 | null {
 
 function parseThroughputPair(text: string): P50P95 | null {
   if (isMissingCell(text)) return null;
-  const m = text.match(/([\d.]+)\s*[·\u00b7]\s*([\d.]+)\s*tok\/s/i);
+  const m = text.match(/([\d.,]+)\s*[·\u00b7]\s*([\d.,]+)\s*tok\/s/i);
   if (!m) throw new ParseError(`Malformed throughput cell: "${text}"`);
-  const p50 = parseFloat(m[1]!);
-  const p95 = parseFloat(m[2]!);
+  const p50 = parseGroupedNumber(m[1]!);
+  const p95 = parseGroupedNumber(m[2]!);
   if (!Number.isFinite(p50) || !Number.isFinite(p95)) {
     throw new ParseError(`Non-finite throughput values: "${text}"`);
   }

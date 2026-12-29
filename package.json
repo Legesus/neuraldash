@@ -3,7 +3,7 @@
   "displayName": "NeuralDash - Energy Board",
   "description": "Live NeuralWatt energy-per-request board with value ranking and status bar.",
   "publisher": "Legesus",
-  "version": "0.7.1",
+  "version": "0.7.5",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -36,6 +36,9 @@
     "onCommand:neuraldash.openPricingPage",
     "onCommand:neuraldash.copySlug",
     "onCommand:neuraldash.openModelChart",
+    "onCommand:neuraldash.pinModel",
+    "onCommand:neuraldash.unpinModel",
+    "onCommand:neuraldash.markAllSeen",
     "onCommand:neuraldash.debugTooltip",
     "onCommand:neuraldash.debugFlex"
   ],
@@ -90,18 +93,38 @@
       {
         "command": "neuraldash.openPricingPage",
         "title": "Open Pricing Page",
-        "category": "NeuralDash"
+        "category": "NeuralDash",
+        "icon": "$(link-external)"
       },
       {
         "command": "neuraldash.copySlug",
         "title": "NeuralDash: Copy Model Slug",
-        "category": "NeuralDash"
+        "category": "NeuralDash",
+        "icon": "$(copy)"
       },
       {
         "command": "neuraldash.openModelChart",
         "title": "NeuralDash: Show 48h Trend",
         "category": "NeuralDash",
         "icon": "$(pulse)"
+      },
+      {
+        "command": "neuraldash.pinModel",
+        "title": "Pin Model",
+        "category": "NeuralDash",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "neuraldash.unpinModel",
+        "title": "Unpin Model",
+        "category": "NeuralDash",
+        "icon": "$(pinned)"
+      },
+      {
+        "command": "neuraldash.markAllSeen",
+        "title": "Mark all as seen",
+        "category": "NeuralDash",
+        "icon": "$(check-all)"
       },
       {
         "command": "neuraldash.debugTooltip",
@@ -129,19 +152,34 @@
       ],
       "view/item/context": [
         {
+          "command": "neuraldash.copySlug",
+          "when": "view == neuralwatt.board && (viewItem == model || viewItem == model.best || viewItem == model.preview || viewItem == flex.model || viewItem == model.pinned || viewItem == model.best.pinned || viewItem == model.preview.pinned || viewItem == flex.model.pinned)",
+          "group": "inline@1"
+        },
+        {
           "command": "neuraldash.openPricingPage",
           "when": "view == neuralwatt.board",
-          "group": "inline"
+          "group": "inline@2"
+        },
+        {
+          "command": "neuraldash.markAllSeen",
+          "when": "view == neuralwatt.board && viewItem == changes.section",
+          "group": "1_changes@1"
         },
         {
           "command": "neuraldash.openModelChart",
-          "when": "view == neuralwatt.board && (viewItem == model || viewItem == model.best || viewItem == model.preview || viewItem == flex.model)",
-          "group": "inline"
-        },
-        {
-          "command": "neuraldash.openModelChart",
-          "when": "view == neuralwatt.board && (viewItem == model || viewItem == model.best || viewItem == model.preview || viewItem == flex.model)",
+          "when": "view == neuralwatt.board && (viewItem == model || viewItem == model.best || viewItem == model.preview || viewItem == flex.model || viewItem == model.pinned || viewItem == model.best.pinned || viewItem == model.preview.pinned || viewItem == flex.model.pinned)",
           "group": "navigation"
+        },
+        {
+          "command": "neuraldash.pinModel",
+          "when": "view == neuralwatt.board && (viewItem == model || viewItem == model.best || viewItem == model.preview || viewItem == flex.model)",
+          "group": "1_pin@1"
+        },
+        {
+          "command": "neuraldash.unpinModel",
+          "when": "view == neuralwatt.board && (viewItem == model.pinned || viewItem == model.best.pinned || viewItem == model.preview.pinned || viewItem == flex.model.pinned)",
+          "group": "1_pin@1"
         }
       ],
       "commandPalette": [
@@ -190,6 +228,14 @@
           "default": "",
           "description": "Your model slug for status bar display."
         },
+        "neuraldash.pinnedModels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Pinned model slugs floated to the top of the Energy Board."
+        },
         "neuraldash.scoresOverridePath": {
           "type": "string",
           "default": "",
@@ -204,6 +250,27 @@
           "type": "boolean",
           "default": true,
           "description": "Show Flex tiers section (registry pricing for -flex variants not on the live board)."
+        },
+        "neuraldash.showCapabilityBadges": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show capability and spec badges (vision/tools/json/audio, context window, effort) in tree-row descriptions and tooltips."
+        },
+        "neuraldash.changes.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the Changes section listing models Added to or Removed from the board since the acknowledged baseline."
+        },
+        "neuraldash.changes.notify": {
+          "type": "boolean",
+          "default": false,
+          "description": "Opt-in: show at most one pop-up per poll when a watched model changes or drifts, with Show and Mute-for-today buttons."
+        },
+        "neuraldash.changes.driftThresholdPct": {
+          "type": "number",
+          "default": 25,
+          "minimum": 0,
+          "description": "Drift sensitivity: a watched model flags as drifting when its right-now energy differs from its 7-day typical energy by more than this percent."
         }
       }
     }
@@ -211,7 +278,14 @@
   "scripts": {
     "compile": "tsc -p .",
     "test": "tsc -p . && node --test out/test/*.test.js",
-    "watch": "tsc -p . --watch"
+    "watch": "tsc -p . --watch",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p .",
+    "knip": "knip",
+    "package:ls": "vsce ls",
+    "prepackage": "npm run package:ls --silent | node .github/scripts/check-package-files.mjs",
+    "package": "vsce package",
+    "preview": "tsc -p . && node scripts/render-preview.mjs"
   },
   "dependencies": {
     "node-html-parser": "^6.1.13"
@@ -219,6 +293,11 @@
   "devDependencies": {
     "@types/node": "^22.20.1",
     "@types/vscode": "^1.85.0",
+    "@eslint/js": "10.0.1",
+    "@vscode/vsce": "4.1.1",
+    "eslint": "10.16.0",
+    "knip": "6.54.0",
+    "typescript-eslint": "8.75.0",
     "typescript": "^5.9.3"
   }
 }

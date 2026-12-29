@@ -1,6 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildDisplayNameMap, applyDisplayNames, formatSlugForDisplay } from "../src/core/displayNames";
+import {
+  buildDisplayNameMap,
+  applyDisplayNames,
+  formatSlugForDisplay,
+  resolveDisplayName,
+  resolveFlexDisplayName,
+  resolvePriceDisplayName,
+} from "../src/core/displayNames";
 import type { NeuralwattModelsDoc } from "../src/core/flexCatalog";
 import { parseNeuralwattModels } from "../src/core/flexCatalog";
 import { parseFlexCatalogCards } from "../src/core/flexCatalogCards";
@@ -251,6 +258,15 @@ describe("displayNames — rung 4 mechanical slug formatting", () => {
     assert.equal(after[0]!.quote.displayName, "Clef Flash");
     assert.equal(after[0]!.quote.slug, "clef-flash", "slug is never rewritten");
   });
+
+  it("D19 a source name that merely echoes the id is not a name: next rung, then rung 4", () => {
+    const echoV1 = { data: [{ id: "clef-1", metadata: { display_name: "clef-1" } }] } as NeuralwattModelsDoc;
+    assert.equal(buildDisplayNameMap(echoV1, null, null).has("clef-1"), false);
+    const reg = makeRegistry({ "clef-1": { name: "Clef One" } });
+    assert.equal(buildDisplayNameMap(echoV1, reg, null).get("clef-1"), "Clef One");
+    const after = applyDisplayNames([valued("clef-1")], buildDisplayNameMap(echoV1, null, null));
+    assert.equal(after[0]!.quote.displayName, "Clef 1");
+  });
 });
 
 describe("displayNames — corrupt inputs never throw", () => {
@@ -273,5 +289,31 @@ describe("displayNames — corrupt inputs never throw", () => {
     assert.equal(names.get("healthy-reg"), "Reg Name");
     assert.equal(names.get("healthy-card"), "Card Name");
     assert.equal(names.has("healthy-v1"), false, "entry without display_name yields no entry");
+  });
+});
+
+describe("displayNames — change row labels", () => {
+  const names = new Map([
+    ["model-x", "Model X Pro"],
+    ["model-x-flex", "Model X Pro (flex)"],
+    ["model-y", "Model Y Max"],
+    ["model-z-flex", "Model Z Flex"],
+  ]);
+
+  it("D16 names a model that is no longer on the board from fetched docs, else formats the slug", () => {
+    assert.equal(resolveDisplayName("model-x", names), "Model X Pro");
+    assert.equal(resolveDisplayName("gone-1", names), "Gone 1");
+  });
+
+  it("D17 marks flex labels exactly once", () => {
+    assert.equal(resolveFlexDisplayName("model-x", names), "Model X Pro (flex)");
+    assert.equal(resolveFlexDisplayName("model-y", names), "Model Y Max (flex)");
+    assert.equal(resolveFlexDisplayName("model-z", names), "Model Z (flex)");
+    assert.equal(resolveFlexDisplayName("gone-1", names), "Gone 1 (flex)");
+  });
+
+  it("D18 names base and flex price rows from the same map", () => {
+    assert.equal(resolvePriceDisplayName({ slug: "model-y", baseSlug: "model-y" }, names), "Model Y Max");
+    assert.equal(resolvePriceDisplayName({ slug: "model-y-flex", baseSlug: "model-y" }, names), "Model Y Max (flex)");
   });
 });
