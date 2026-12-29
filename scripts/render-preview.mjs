@@ -117,7 +117,8 @@ const status = `${pinned.quote.displayName} · ${pd?.throughputToks ? Math.round
 
 const page = `<!doctype html><html><head><meta charset="utf-8"><style>
 :root{--vscode-font-family:"Segoe UI",system-ui,sans-serif;--vscode-editor-background:#1f1f1f;--vscode-foreground:#cccccc;--vscode-descriptionForeground:#9d9d9d;--vscode-editorWidget-border:#454545}
-body{margin:0;background:#121212;font-family:var(--vscode-font-family);color:#ccc;padding:24px}
+html,body{margin:0!important;padding:0!important;background:transparent!important}
+body{font-family:var(--vscode-font-family);color:#ccc}
 .frame{width:600px;display:flex;border:1px solid #2b2b2b;border-radius:8px;overflow:hidden;background:#181818}
 .act{width:44px;background:#181818;border-right:1px solid #2b2b2b;display:flex;justify-content:center;align-items:flex-start;padding-top:12px}
 .sb-bolt{position:relative;display:inline-block;font-size:20px;line-height:24px;color:#fff}.sb-badge{position:absolute;right:-10px;top:12px;line-height:14px;background:#0078d4;color:#fff;font-size:10px;border-radius:8px;padding:0 5px;font-weight:600}
@@ -140,7 +141,11 @@ ${chartStyle}
 
 const htmlPath = path.join(root, ".scratch", "preview.html");
 fs.mkdirSync(path.dirname(htmlPath), { recursive: true });
-fs.writeFileSync(htmlPath, page);
+const measureScript = `<script>
+const frame = document.querySelector(".frame").getBoundingClientRect();
+document.documentElement.dataset.frameSize = Math.ceil(frame.right) + "," + Math.ceil(frame.bottom);
+</script>`;
+fs.writeFileSync(htmlPath, page + measureScript);
 
 const browsers = [
   process.env.PREVIEW_BROWSER,
@@ -155,16 +160,27 @@ if (!browsers.length) {
   process.exit(1);
 }
 const pngPath = path.join(root, "docs", "preview.png");
-const shot = spawnSync(browsers[0], [
+const browserArgs = [
   "--headless=new",
   "--disable-gpu",
   "--hide-scrollbars",
   "--no-first-run",
   `--user-data-dir=${path.join(root, ".scratch", "preview-profile")}`,
   "--force-device-scale-factor=2",
-  "--window-size=648,1400",
+  "--default-background-color=00000000",
+];
+const pageUrl = `file:///${htmlPath.replace(/\\/g, "/")}`;
+const measured = spawnSync(browsers[0], [...browserArgs, "--window-size=648,1400", "--dump-dom", pageUrl], { encoding: "utf8", timeout: 60000 });
+const size = measured.stdout?.match(/data-frame-size="(\d+),(\d+)"/);
+if (!size) {
+  console.error("Could not measure the preview frame.");
+  process.exit(1);
+}
+const shot = spawnSync(browsers[0], [
+  ...browserArgs,
+  `--window-size=${size[1]},${size[2]}`,
   `--screenshot=${pngPath}`,
-  `file:///${htmlPath.replace(/\\/g, "/")}`,
+  pageUrl,
 ], { stdio: "inherit", timeout: 60000 });
 if (shot.status !== 0) process.exit(shot.status ?? 1);
 console.log(`board ${snapshot.quotes.length} rows · pinned ${pinned.quote.slug} · changes ${count} · ${path.relative(root, pngPath)}`);
