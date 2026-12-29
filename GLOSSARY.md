@@ -39,7 +39,7 @@ A difference between the baseline and the current state: a model appearing on or
 _Avoid_: event, diff, update
 
 **Drift**:
-A watched model's current ("right now") energy sitting away from its own 7-day typical energy by more than the user's threshold.
+A watched model's energy sitting away from its own 7-day average, by Neuralwatt's published percentage, by more than the user's threshold.
 _Avoid_: spike, anomaly
 
 **Acknowledge**:

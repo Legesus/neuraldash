@@ -57,7 +57,7 @@ Install NeuralDash from the [Open VSX Registry](https://open-vsx.org/extension/L
 - Status bar — shows `neuraldash.myModel` when set, or pins the `#1` model under the active sort mode as `⚡ <name> · <p50> tok/s · <energy> (<mode>)`.
 - Flex tiers — Neuralwatt's flex-tier models retrieved live from the catalog, sorted by the active mode and inspectable in the `48h Trend` view at subsidized energy.
 - **What Changed** — a `Changes since <time>` section lists models Added to or Removed from the board, models that Joined or Left Flex, and price changes from `https://api.neuralwatt.com/v1/models`, compared against the last time you marked them seen. The activity-bar icon shows the same count as a badge. Right-click the section for `Mark all as seen`.
-- **Drift** — your `myModel` and pinned models are flagged when right-now energy differs from their 7-day typical by more than `neuraldash.changes.driftThresholdPct`. Drift clears itself when energy comes back within the threshold.
+- **Drift** — your `myModel` and pinned models are flagged when Neuralwatt's published "vs 7-day" energy change is more than `neuraldash.changes.driftThresholdPct`. Drift clears itself when energy comes back within the threshold.
 - **Opt-in alerts** — with `neuraldash.changes.notify` on, at most one pop-up per poll about your watched models, with `Show` and `Mute for today`.
 - **Pinned models** — right-click a row to `Pin Model`; pinned models float to the top of the Energy Board.
 - **Neuralwatt evals** — tooltips show Neuralwatt's published accuracy results with their 95% range and test period, for the models it has tested. Variants without their own result show their base model's, marked "Measured on".
@@ -80,7 +80,7 @@ Install NeuralDash from the [Open VSX Registry](https://open-vsx.org/extension/L
 | `neuraldash.pinnedModels` | `[]` | Model slugs floated to the top of the Energy Board |
 | `neuraldash.showCapabilityBadges` | `true` | Show capability and spec badges in rows and tooltips |
 | `neuraldash.changes.enabled` | `true` | Show the Changes section and activity-bar badge |
-| `neuraldash.changes.driftThresholdPct` | `25` (min `0`) | Percent from 7-day typical energy at which a watched model counts as drifting |
+| `neuraldash.changes.driftThresholdPct` | `25` (min `0`) | Published "vs 7-day" percent above which a watched model counts as drifting |
 | `neuraldash.changes.notify` | `false` | Opt-in pop-up (at most one per poll) when a watched model changes or drifts |
 
 ## Scores

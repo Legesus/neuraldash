@@ -10,18 +10,20 @@ import {
   normalizeDriftThresholdPct,
 } from "../src/core/drift";
 import type { DriftRow } from "../src/core/drift";
+import type { TrendInfo } from "../src/core/types";
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const T0 = "2026-01-01T00:00:00.000Z";
 
 function quote(
   slug: string,
-  rightNowMwh: number | null,
-  typicalMwh: number | null,
+  signedPct: number | null,
   displayName = slug,
   capturedAt = T0,
 ) {
-  return { slug, displayName, rightNowMwh, typicalMwh, capturedAt };
+  const trend: TrendInfo | null =
+    signedPct == null ? null : { pct: Math.abs(signedPct), direction: signedPct < 0 ? "below" : "above" };
+  return { slug, displayName, rightNowMwh: 162.14, typicalMwh: 97.08, trend, capturedAt };
 }
 
 function slugs(rows: readonly DriftRow[]): string[] {
@@ -30,74 +32,78 @@ function slugs(rows: readonly DriftRow[]): string[] {
 
 describe("drift — computeDrift", () => {
   it("reports an above-threshold rise with a positive signed percentage", () => {
-    const rows = computeDrift([quote("a", 131, 100)], ["a"], 25);
+    const rows = computeDrift([quote("a", 31)], ["a"], 25);
     assert.deepEqual(slugs(rows), ["a"]);
     assert.equal(rows[0]!.driftPct, 31);
-    assert.equal(rows[0]!.rightNowMwh, 131);
-    assert.equal(rows[0]!.typicalMwh, 100);
+    assert.equal(rows[0]!.rightNowMwh, 162.14);
+    assert.equal(rows[0]!.typicalMwh, 97.08);
   });
 
   it("reports a below-threshold drop with a negative signed percentage", () => {
-    const rows = computeDrift([quote("a", 72, 100)], ["a"], 25);
+    const rows = computeDrift([quote("a", -28)], ["a"], 25);
     assert.deepEqual(slugs(rows), ["a"]);
     assert.ok(Math.abs(rows[0]!.driftPct + 28) < 1e-9);
     assert.equal(formatDriftPct(rows[0]!.driftPct), "\u221228%");
   });
 
   it("a value exactly at the threshold is not drift", () => {
-    assert.deepEqual(computeDrift([quote("a", 125, 100)], ["a"], 25), []);
-    assert.deepEqual(computeDrift([quote("a", 75, 100)], ["a"], 25), []);
+    assert.deepEqual(computeDrift([quote("a", 25)], ["a"], 25), []);
+    assert.deepEqual(computeDrift([quote("a", -25)], ["a"], 25), []);
   });
 
   it("a value just above the threshold drifts, just below does not", () => {
-    assert.equal(computeDrift([quote("a", 125.1, 100)], ["a"], 25).length, 1);
-    assert.deepEqual(computeDrift([quote("a", 124.9, 100)], ["a"], 25), []);
+    assert.equal(computeDrift([quote("a", 25.1)], ["a"], 25).length, 1);
+    assert.deepEqual(computeDrift([quote("a", 24.9)], ["a"], 25), []);
   });
 
-  it("models with missing right-now or typical energy are skipped", () => {
-    assert.deepEqual(computeDrift([quote("a", null, 100)], ["a"], 25), []);
-    assert.deepEqual(computeDrift([quote("a", 200, null)], ["a"], 25), []);
-    assert.deepEqual(computeDrift([quote("a", null, null)], ["a"], 25), []);
+  it("uses the published percentage, not right-now divided by typical", () => {
+    assert.deepEqual(computeDrift([quote("a", 9)], ["a"], 25), []);
+    assert.equal(computeDrift([quote("a", -94)], ["a"], 25)[0]!.driftPct, -94);
   });
 
-  it("non-finite energies are skipped", () => {
-    assert.deepEqual(computeDrift([quote("a", Number.NaN, 100)], ["a"], 25), []);
-    assert.deepEqual(computeDrift([quote("a", 200, Number.POSITIVE_INFINITY)], ["a"], 25), []);
+  it("models without a usable published trend are skipped", () => {
+    assert.deepEqual(computeDrift([quote("a", null)], ["a"], 25), []);
+    assert.deepEqual(computeDrift([quote("a", Number.NaN)], ["a"], 25), []);
   });
 
-  it("a zero or negative typical energy is skipped", () => {
-    assert.deepEqual(computeDrift([quote("a", 200, 0)], ["a"], 25), []);
-    assert.deepEqual(computeDrift([quote("a", 200, -100)], ["a"], 25), []);
+  it("a trend published as in line never drifts", () => {
+    const inline = { ...quote("a", null), trend: { pct: 3, direction: "inline" as const } };
+    assert.deepEqual(computeDrift([inline], ["a"], 0), []);
+  });
+
+  it("missing energies do not hide a published trend", () => {
+    const rows = computeDrift([{ ...quote("a", 40), rightNowMwh: null, typicalMwh: null }], ["a"], 25);
+    assert.equal(rows[0]!.driftPct, 40);
   });
 
   it("non-watched models are ignored even when they drift", () => {
-    const quotes = [quote("watched", 200, 100), quote("other", 10, 100)];
+    const quotes = [quote("watched", 100), quote("other", -90)];
     const rows = computeDrift(quotes, ["watched"], 25);
     assert.deepEqual(slugs(rows), ["watched"]);
   });
 
   it("duplicate watched slugs and duplicate quotes produce one row", () => {
-    const rows = computeDrift([quote("a", 200, 100), quote("a", 200, 100)], ["a", "a"], 25);
+    const rows = computeDrift([quote("a", 100), quote("a", 100)], ["a", "a"], 25);
     assert.deepEqual(slugs(rows), ["a"]);
   });
 
   it("rows sort deterministically by slug", () => {
-    const quotes = [quote("zeta", 200, 100), quote("alpha", 200, 100)];
+    const quotes = [quote("zeta", 100), quote("alpha", 100)];
     assert.deepEqual(slugs(computeDrift(quotes, ["zeta", "alpha"], 25)), ["alpha", "zeta"]);
   });
 
   it("carries displayName and capturedAt from the quote", () => {
-    const rows = computeDrift([quote("a", 200, 100, "Model A", "2026-02-02T00:00:00.000Z")], ["a"], 25);
+    const rows = computeDrift([quote("a", 100, "Model A", "2026-02-02T00:00:00.000Z")], ["a"], 25);
     assert.equal(rows[0]!.displayName, "Model A");
     assert.equal(rows[0]!.capturedAt, "2026-02-02T00:00:00.000Z");
   });
 
   it("an empty watched list produces nothing", () => {
-    assert.deepEqual(computeDrift([quote("a", 200, 100)], [], 25), []);
+    assert.deepEqual(computeDrift([quote("a", 100)], [], 25), []);
   });
 
   it("both directions drift at once", () => {
-    const quotes = [quote("up", 200, 100), quote("down", 50, 100)];
+    const quotes = [quote("up", 100), quote("down", -50)];
     const rows = computeDrift(quotes, ["up", "down"], 25);
     assert.deepEqual(slugs(rows), ["down", "up"]);
     assert.equal(rows[0]!.driftPct, -50);
@@ -105,7 +111,7 @@ describe("drift — computeDrift", () => {
   });
 
   it("watched slug matching is exact, not a prefix match", () => {
-    assert.deepEqual(computeDrift([quote("ab", 200, 100)], ["a"], 25), []);
+    assert.deepEqual(computeDrift([quote("ab", 100)], ["a"], 25), []);
   });
 });
 
@@ -121,14 +127,14 @@ describe("drift — threshold normalization", () => {
 
   it("zero is a valid threshold and flags any nonzero difference", () => {
     assert.equal(normalizeDriftThresholdPct(0), 0);
-    assert.equal(computeDrift([quote("a", 100.5, 100)], ["a"], 0).length, 1);
-    assert.deepEqual(computeDrift([quote("a", 100, 100)], ["a"], 0), []);
+    assert.equal(computeDrift([quote("a", 0.5)], ["a"], 0).length, 1);
+    assert.deepEqual(computeDrift([quote("a", 0)], ["a"], 0), []);
   });
 
   it("a custom positive threshold is preserved and used", () => {
     assert.equal(normalizeDriftThresholdPct(50), 50);
-    assert.deepEqual(computeDrift([quote("a", 150, 100)], ["a"], 50), []);
-    assert.equal(computeDrift([quote("a", 160, 100)], ["a"], 50).length, 1);
+    assert.deepEqual(computeDrift([quote("a", 50)], ["a"], 50), []);
+    assert.equal(computeDrift([quote("a", 60)], ["a"], 50).length, 1);
   });
 });
 

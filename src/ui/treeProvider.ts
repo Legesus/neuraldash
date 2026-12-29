@@ -368,7 +368,7 @@ export class BoardTreeProvider implements vscode.TreeDataProvider<vscode.TreeIte
     lines.push(`**Drift** · \`${escapeMarkdownLocal(row.slug)}\``);
     lines.push("");
     lines.push(
-      `Right now: ${formatMwh(row.rightNowMwh)}  \n7-day typical: ${formatMwh(row.typicalMwh)}  \n${formatDriftPct(row.driftPct)} vs typical`,
+      `${formatDriftPct(row.driftPct)} vs its 7-day average, as published by Neuralwatt  \nRight now (all sizes): ${formatMwh(row.rightNowMwh)}  \n7-day typical (typical size): ${formatMwh(row.typicalMwh)}`,
     );
     lines.push("");
     const board = this.snapshot;

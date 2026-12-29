@@ -270,7 +270,7 @@
           "type": "number",
           "default": 25,
           "minimum": 0,
-          "description": "Drift sensitivity: a watched model flags as drifting when its right-now energy differs from its 7-day typical energy by more than this percent."
+          "description": "Drift sensitivity: a watched model flags as drifting when Neuralwatt's published \"vs 7-day\" energy change exceeds this percent."
         }
       }
     }
