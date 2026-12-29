@@ -27,6 +27,7 @@ const { computeSeverityScale, basisToSvgUri } = out("core/color.js");
 const { modelRowDescription } = out("core/rowView.js");
 const { buildModelChartHtml } = out("core/chartPanel.js");
 const { captureBoardState, changesSection, changesCount } = out("core/changes.js");
+const { applyDisplayNames, buildDisplayNameMap } = out("core/displayNames.js");
 const { computeDrift, formatDriftPct, DEFAULT_DRIFT_THRESHOLD_PCT } = out("core/drift.js");
 
 const TARIFF = 10;
@@ -47,9 +48,11 @@ const [boardHtml, perfHtml, v1Raw] = await Promise.all([
 const fetchedAt = new Date().toISOString();
 const snapshot = parseSnapshot(boardHtml, NEURALWATT_URL, fetchedAt);
 const perfDoc = parsePerfMetrics(perfHtml);
-const caps = buildCapabilityMap(parseNeuralwattModels(JSON.parse(v1Raw)));
+const catalog = parseNeuralwattModels(JSON.parse(v1Raw));
+const caps = buildCapabilityMap(catalog);
+const names = buildDisplayNameMap(catalog, null, null);
 
-const valued = sortValued(rankQuotes(snapshot.quotes, null, TARIFF, "typical", perfDoc), ORDER);
+const valued = sortValued(applyDisplayNames(rankQuotes(snapshot.quotes, null, TARIFF, "typical", perfDoc), names), ORDER);
 const scale = computeSeverityScale(valued.map((v) => energySortKey(v)));
 const bestSlug = topRankedSlug(valued, ORDER);
 const shown = valued.slice(0, ROWS);
@@ -87,11 +90,11 @@ if (section && section.kind === "changes") {
   changeRows.push(row("sb-head", codicon('<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="#cccccc" stroke-width="1.2" d="M8 2a4 4 0 0 0-4 4v3l-1.5 2.5h11L12 9V6a4 4 0 0 0-4-4zM6.5 13.5a1.5 1.5 0 0 0 3 0"/></svg>'), `Changes since ${since} (${count})`));
   if (section.added.length) {
     changeRows.push(row("sb-l1", codicon("▾"), `Added (${section.added.length})`));
-    for (const slug of section.added) changeRows.push(row("sb-l2", codicon("+"), nameOf.get(slug) ?? slug, slug));
+    for (const slug of section.added) changeRows.push(row("sb-l2", codicon("+"), nameOf.get(slug) ?? slug));
   }
   if (drift.length) {
     changeRows.push(row("sb-l1", codicon("▾"), `Drift (${drift.length})`));
-    for (const d of drift) changeRows.push(row("sb-l2", codicon("∿"), d.displayName, formatDriftPct(d.driftPct)));
+    for (const d of drift) changeRows.push(row("sb-l2", codicon("∿"), nameOf.get(d.slug) ?? d.displayName, formatDriftPct(d.driftPct)));
   }
 }
 
