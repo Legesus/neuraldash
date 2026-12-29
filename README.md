@@ -17,12 +17,13 @@
 </p>
 
 > [!NOTE]
-> **Unofficial.** NeuralDash is an independent community extension and is not affiliated with or endorsed by Neuralwatt. It reads only Neuralwatt's public pricing pages, its documented keyless energy matrix JSON, and the anonymous `/v1/models` catalog; it sends no data and needs no account or API key.
+> **Unofficial.** NeuralDash is an independent community extension and is not affiliated with or endorsed by Neuralwatt. It reads Neuralwatt's public pages, its keyless energy matrix JSON and `/v1/models` catalog, plus public model data from models.dev and Epoch AI. It sends no data and needs no account or API key.
 
 - ⚡ **Live Energy & Perf Board** — `Right now` and `7d typical` energy (μWh / mWh / Wh), TTFT p50/p95, throughput tok/s, and 7d cache hit %.
 - 🔀 **3-Mode Sorting** — **Bang for Buck** (`throughput p50 ÷ energy`), **Fastest**, and **Lowest Price** across both main models and Flex tiers.
 - 📈 **48h Trend Telemetry Bento** — sidebar SVG charts for energy & throughput with average-colored KPIs, right-side indicator tags, and tracking-alias resolution (`alias → backend`).
 - 🧠 **Thinking Effort & Same-Weights Notes** — reasoning availability, default effort, and accepted `reasoning_effort` levels from `/v1/models`.
+- 🎯 **Neuralwatt Evals** — published accuracy with 95% range and test date in every tested model's tooltip.
 - 🏷️ **Live Flex Tiers** — flex membership, subsidized energy, and pricing provenance enumerated at runtime with zero hardcoded data.
 
 ---
@@ -50,7 +51,7 @@ Install NeuralDash from the [Open VSX Registry](https://open-vsx.org/extension/L
 - Tree view `NeuralWatt` → `Energy Board` lists all models with mode-aware metrics (Bang for Buck, Fastest, Lowest Price). Energy is shown in μWh, mWh or Wh to fit the value. Models the board publishes no energy for sit in a collapsed `No energy data` section.
 - **Performance metrics** — parses live first-token latency (TTFT p50/p95 with fast/mid/slow dot), throughput (p50/p95 tok/s), 7d cache hit %, and Flex dispatch wait from `https://portal.neuralwatt.com/energy-pricing?view=performance`.
 - **48h trend view** — click any model or Flex row (or use the tooltip link) to show the sidebar `48h Trend` Telemetry Bento with average-colored KPIs, 48-hour energy & throughput SVG charts with right-side indicator tags, and tracking-alias resolution (`alias → backend`).
-- Rich, sticky tooltips: compact per-band table, colored 48h trend summary, TTFT/throughput/cache hit %, benchmark value, plus `Copy Slug` and `Open Pricing Page` actions.
+- Rich, sticky tooltips: a table of energy and request share for every prompt size, Neuralwatt evals, colored 48h trend summary, TTFT/throughput/cache hit %, benchmark value, plus `Copy Slug` and `Open Pricing Page` actions.
 - **Thinking line** on model and Flex tooltips, read from Neuralwatt's `/v1/models` catalog: whether the model thinks, whether it's always on, on by default or off by default, the default effort, and the effort levels it accepts (verbatim, ready for `reasoning_effort`). A lane with thinking off also shows what other lanes on the same weights do. Models the catalog doesn't list show no line.
 - **3-mode sort** (`NeuralDash: Set Sort Order`): **Bang for Buck** (`throughput p50 ÷ energy`, default), **Fastest** (`throughput p50` desc, TTFT tiebreak), and **Lowest Price** (`energy` asc, cost tiebreak). Applies to both main models and Flex tiers.
 - Status bar — shows `neuraldash.myModel` when set, or pins the `#1` model under the active sort mode as `⚡ <name> · <p50> tok/s · <energy> (<mode>)`.
@@ -63,7 +64,7 @@ Install NeuralDash from the [Open VSX Registry](https://open-vsx.org/extension/L
 - **Capability badges** — vision / tools / json / audio, context window and effort, shown in row descriptions and tooltips.
 - Polling with SHA-256 change detection, 30s timeout, failure backoff (cap 120 min).
 
-> **Note:** NeuralDash is unofficial and reads the public NeuralWatt energy-pricing page directly (energy pricing is HTML-only; the model catalog comes from Neuralwatt's public `/v1/models` API). If the page's structure changes, parsing may need an update — the board keeps serving its last cached data meanwhile.
+> **Note:** NeuralDash is unofficial and reads the public NeuralWatt energy-pricing page directly (right-now, 7-day and 48h figures and evals are HTML-only; request-size figures come from Neuralwatt's [energy matrix JSON](https://portal.neuralwatt.com/api/energy-pricing/matrix) and the model catalog from its public `/v1/models` API). If the page's structure changes, parsing may need an update — the board keeps serving its last cached data meanwhile.
 
 ## Configuration
 

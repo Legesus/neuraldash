@@ -54,6 +54,8 @@ const scale = computeSeverityScale(valued.map((v) => energySortKey(v)));
 const bestSlug = topRankedSlug(valued, ORDER);
 const shown = valued.slice(0, ROWS);
 const pinned = shown[0];
+const MIN_TREND_POINTS = 24;
+const charted = shown.find((v) => (v.quote.sparkline?.points.length ?? 0) >= MIN_TREND_POINTS) ?? pinned;
 const newest = valued[valued.length - 1];
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -97,7 +99,7 @@ const boardRows = shown
   .map((v, i) => row(i === 0 ? "sb-sel" : "", dot(v), v.quote.displayName, desc(v)))
   .join("");
 
-const chartHtml = buildModelChartHtml(pinned, {
+const chartHtml = buildModelChartHtml(charted, {
   fetchedAt,
   tariff: TARIFF,
   sourceUrl: NEURALWATT_URL,
@@ -129,7 +131,7 @@ ${chartStyle}
 </style></head><body><div class="frame"><div class="act"><span class="sb-bolt"><svg viewBox="0 0 16 16" width="24" height="24"><path fill="#ffffff" d="M9.5 1 3.5 9.2h3.4L6 15l6.5-8.2H9.1L9.5 1z"/></svg>${count ? `<span class="sb-badge">${count}</span>` : ""}</span></div>
 <div class="side"><div class="title"><span>NeuralDash</span><span>···</span></div>
 <div class="sec">▾ Energy Board (Bang for Buck)</div>${changeRows.join("")}${boardRows}
-<div class="sec">▾ 48h Trend <span style="font-weight:400;text-transform:none;color:#9d9d9d">${esc(pinned.quote.displayName)}</span></div>
+<div class="sec">▾ 48h Trend <span style="font-weight:400;text-transform:none;color:#9d9d9d">${esc(charted.quote.displayName)}</span></div>
 <div class="chart">${chartBody}</div>
 <div class="status"><span><svg viewBox="0 0 16 16" width="12" height="12" style="vertical-align:-1px"><path fill="#ffffff" d="M9.5 1 3.5 9.2h3.4L6 15l6.5-8.2H9.1L9.5 1z"/></svg> ${esc(status)}</span><span>NeuralDash</span></div></div></div></body></html>`;
 

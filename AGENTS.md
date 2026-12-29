@@ -27,7 +27,7 @@ Everything above is **enumerated from fetched documents at runtime** (`/v1/model
 
 - `src/extension.ts` — activation entry point
 - `src/controller.ts` — orchestration (polling, sorting, status bar)
-- `src/providers/` — data sources (Neuralwatt HTML board, `/v1/models` JSON catalog, registry)
+- `src/providers/` — data sources (Neuralwatt HTML board, performance view and eval pages, energy matrix JSON, `/v1/models` JSON catalog, registry, Epoch scores)
 - `src/ui/` — tree views and presentation
 - `src/core/` — **pure, VS-Code-free logic** (everything testable under plain node). Keep `vscode` imports out of `core/`; UI concerns stay above it.
   - `parse.ts` board HTML parsing · `energyMatrix.ts` request-size bands · `evals.ts` Neuralwatt evals · `energy.ts` units/derivation · `ranking.ts` value = score ÷ mWh
