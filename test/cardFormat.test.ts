@@ -1,13 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import type { BandEnergy } from "../src/core/types";
 import {
   boardTrendLabel,
   formatEnergy,
   formatEnergyRange,
   isContextBandText,
   pickUnit,
-  rankBands,
   sameEnergy,
   textSparkline,
   tierComparisonTable,
@@ -127,46 +125,6 @@ describe("cardFormat — textSparkline", () => {
 
   it("renders a flat line as sixteen identical mid-ladder glyphs", () => {
     assert.equal(textSparkline([{ x: 0, y: 5 }, { x: 10, y: 5 }]), "▄".repeat(16));
-  });
-});
-
-describe("cardFormat — rankBands", () => {
-  const bands: Array<{ band: string; mwh: number | null; sharePct: number | null }> = [
-    { band: "0-256", mwh: 129.44, sharePct: 3.8 },
-    { band: "256-1k", mwh: 109.12, sharePct: 16.9 },
-    { band: "1k-4k", mwh: 677.44, sharePct: 7.5 },
-    { band: "4k-16k", mwh: 795.1, sharePct: 14.1 },
-    { band: "16k-64k", mwh: 886.84, sharePct: 42.1 },
-    { band: "64k-256k", mwh: 1110, sharePct: 15.5 },
-    { band: "256k-1M", mwh: null, sharePct: null },
-    { band: "512k-2M", mwh: 100, sharePct: 0 },
-  ];
-  const ranked = rankBands(bands as BandEnergy[]);
-
-  it("sorts shown bands by sharePct descending", () => {
-    assert.deepEqual(ranked.shown.map((b) => b.band), ["16k-64k", "256-1k", "64k-256k", "4k-16k"]);
-  });
-
-  it("drops null-share and zero-share bands entirely", () => {
-    assert.ok(!ranked.shown.some((b) => b.band === "256k-1M"));
-    assert.ok(!ranked.shown.some((b) => b.band === "512k-2M"));
-  });
-
-  it("respects the limit and counts only usable-but-unshown bands as hidden", () => {
-    assert.equal(ranked.shown.length, 4);
-    assert.equal(ranked.hiddenCount, 2);
-  });
-
-  it("renders the top band's bar at exactly barWidth", () => {
-    const top = rankBands(bands as BandEnergy[], 4, 12).shown[0];
-    assert.equal(top.bar, "█".repeat(12));
-  });
-
-  it("keeps every shown bar at least one glyph and always the block glyph", () => {
-    for (const b of ranked.shown) {
-      assert.ok(b.bar.length >= 1, `bar for ${b.band} must be at least one char`);
-      assert.match(b.bar, /^█+$/, `bar for ${b.band} must be all block glyphs, got ${b.bar}`);
-    }
   });
 });
 

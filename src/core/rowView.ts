@@ -8,7 +8,7 @@
  */
 import type { SortOrder, Sparkline48h, SparklineDirection, TrendInfo, ValuedQuote } from "./types";
 import type { FlexHoldBars, ModelPerfMetrics, P50P95, ThroughputSparkline } from "./perfMetrics";
-import { boardTrendLabel, formatEnergy, formatEnergyRange, isContextBandText, pickUnit, rankBands, sameEnergy, textSparkline } from "./cardFormat";
+import { boardTrendLabel, formatEnergy, formatEnergyRange, isContextBandText, pickUnit, sameEnergy, textSparkline } from "./cardFormat";
 import type { SeverityScale } from "./color";
 import { basisToSvgUri } from "./color";
 import { costPer1kUsd, formatMwh, humanizeAge } from "./energy";
@@ -203,17 +203,8 @@ export function buildModelTooltipMd(
   if (energySpark) detailRows.push(energySpark);
   const perfSpark = throughputSparklineRow(v.perf?.throughputSparkline);
   if (perfSpark) detailRows.push(perfSpark);
-  const { shown, hiddenCount } = rankBands(q.bands, 3);
-  if (shown.length > 0) {
-    const unit = pickUnit(...shown.map((b) => b.mwh));
-    const bandSummary = shown
-      .map((b) => {
-        const energyPart = b.mwh != null ? ` · ${formatEnergy(b.mwh, unit)}` : "";
-        return `${escapeMarkdownLocal(b.band)} (${b.sharePct.toFixed(0)}%${energyPart})`;
-      })
-      .join(" · ");
-    detailRows.push(`| Top sizes | ${bandSummary}${hiddenCount > 0 ? ` · _+${hiddenCount} more_` : ""} |`);
-  } else if (isContextBandText(q.contextBand)) {
+  const usedBands = q.bands.filter((b) => b.sharePct != null && b.sharePct > 0);
+  if (usedBands.length === 0 && isContextBandText(q.contextBand)) {
     detailRows.push(`| Prompt size | ${escapeMarkdownLocal(q.contextBand!)} (typical) |`);
   }
 
@@ -222,6 +213,17 @@ export function buildModelTooltipMd(
     lines.push(`| | |`);
     lines.push(`|---|---|`);
     lines.push(...detailRows);
+  }
+
+  if (usedBands.length > 0) {
+    const row = (label: string, cells: string[]): string => `| ${[label, ...cells].join(COLUMN_DIVIDER)} |`;
+    lines.push(
+      "",
+      row("Prompt size", usedBands.map((b) => escapeMarkdownLocal(b.band))),
+      `|:---|${":---:|---:|".repeat(usedBands.length)}`,
+      row("Energy (mWh)", usedBands.map((b) => formatCompactMwh(b.mwh))),
+      row("Requests", usedBands.map((b) => formatShare(b.sharePct!))),
+    );
   }
 
   if (v.score) {
@@ -240,7 +242,7 @@ export function buildModelTooltipMd(
     const age = humanizeAge(opts.fetchedAt, opts.now);
     lines.push(`\n_Updated ${escapeMarkdownLocal(age)} · ${escapeMarkdownLocal(sourceLabel(opts.pricingUrl))}_`);
   }
-  if (shown.length > 0 && q.bandsSource) {
+  if (usedBands.length > 0 && q.bandsSource) {
     const age = humanizeAge(q.bandsSource.fetchedAt, opts.now);
     lines.push(`\n_Sizes updated ${escapeMarkdownLocal(age)} · ${escapeMarkdownLocal(sourceLabel(q.bandsSource.url))}_`);
   }
@@ -299,6 +301,18 @@ function sparklineCardRow(spark: Sparkline48h | null | undefined, slug: string):
   parts.push(`<span style="color:${TREND_COLORS[spark.direction]};">${trendArrow(spark.direction)} ${dirWord}</span>`);
   if (slug) parts.push(`[Open chart](command:neuraldash.openModelChart?${encodeCommandArg({ slug })})`);
   return `| ${glyphs} | ${parts.join(" · ")} |`;
+}
+
+const COLUMN_DIVIDER = ' | <span style="color:#6b7280;">\u2502</span> | ';
+
+function formatCompactMwh(mwh: number | null): string {
+  if (mwh == null) return "\u2014";
+  if (mwh >= 100) return mwh.toFixed(0);
+  return mwh >= 1 ? mwh.toFixed(1) : String(Number(mwh.toPrecision(2)));
+}
+
+function formatShare(pct: number): string {
+  return pct < 1 ? "&lt;1%" : `${pct.toFixed(0)}%`;
 }
 
 export function sourceLabel(url: string): string {

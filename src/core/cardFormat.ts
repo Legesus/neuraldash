@@ -1,9 +1,8 @@
-import type { BandEnergy, SparklinePoint, TrendInfo } from "./types";
+import type { SparklinePoint, TrendInfo } from "./types";
 
 export type EnergyUnit = "μWh" | "mWh" | "Wh";
 
 const SPARK_GLYPHS = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
-const BAR_GLYPH = "█";
 
 export function pickUnit(...values: Array<number | null | undefined>): EnergyUnit {
   const finite = values.filter((v): v is number => v != null && Number.isFinite(v));
@@ -66,27 +65,6 @@ function interpolate(points: SparklinePoint[], x: number): number {
     }
   }
   return points[points.length - 1].y;
-}
-
-export interface RankedBand {
-  band: string;
-  mwh: number | null;
-  sharePct: number;
-  bar: string;
-}
-
-export function rankBands(bands: BandEnergy[], limit = 4, barWidth = 12): { shown: RankedBand[]; hiddenCount: number } {
-  const usable = bands
-    .filter((b): b is BandEnergy & { sharePct: number } => b.sharePct != null && b.sharePct > 0)
-    .sort((a, b) => b.sharePct - a.sharePct);
-  const maxShare = usable.length > 0 ? usable[0].sharePct : 0;
-  const shown = usable.slice(0, limit).map((b) => ({
-    band: b.band,
-    mwh: b.mwh,
-    sharePct: b.sharePct,
-    bar: BAR_GLYPH.repeat(Math.max(1, Math.round((b.sharePct / maxShare) * barWidth))),
-  }));
-  return { shown, hiddenCount: usable.length - shown.length };
 }
 
 export function sameEnergy(a: number | null | undefined, b: number | null | undefined): boolean {

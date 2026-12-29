@@ -252,15 +252,15 @@ describe("thinking - model hover seam (buildModelTooltipMd)", () => {
     });
   }
 
-  it("renders the Thinking line after Benchmark and Top sizes, with the /v1/models source label", () => {
+  it("renders the Thinking line after Benchmark and the prompt sizes, with the /v1/models source label", () => {
     const md = render(info());
     const bench = md.indexOf("**Benchmark**");
     const think = md.indexOf("**Thinking**");
-    const prompt = md.indexOf("| Top sizes |");
+    const prompt = md.indexOf("| Prompt size |");
     assert.ok(bench >= 0, "benchmark section present");
-    assert.ok(prompt > 0, "top-sizes row present");
+    assert.ok(prompt > 0, "prompt-size table present");
     assert.ok(think > bench, "thinking line after benchmark");
-    assert.ok(prompt < bench, "top-sizes row precedes benchmark");
+    assert.ok(prompt < bench, "prompt-size table precedes benchmark");
     assert.ok(
       md.includes("**Thinking** · on (high) · max, xhigh, high, low, none"),
       md,

@@ -275,19 +275,27 @@ describe("rowView — buildModelTooltipMd (debugTooltip extraction)", () => {
     assert.ok(md.includes("_Updated 4m ago · portal.neuralwatt.com/energy-pricing_"));
   });
 
-  it("ranks bands by share, hides empty bands, and folds the tail", () => {
+  it("lists every used prompt size as columns, from smallest to largest", () => {
     const bands = [
-      { band: "0-256", mwh: 129.44, sharePct: 3.8 },
-      { band: "256-1k", mwh: 109.12, sharePct: 16.9 },
+      { band: "0-256", mwh: 0.04601, sharePct: 1.8 },
+      { band: "256-1k", mwh: 1.1, sharePct: 16.9 },
       { band: "1k-4k", mwh: 677.44, sharePct: 7.5 },
       { band: "4k-16k", mwh: 795.1, sharePct: 14.1 },
-      { band: "16k-64k", mwh: 886.84, sharePct: 42.1 },
-      { band: "64k-256k", mwh: 1110, sharePct: 15.5 },
+      { band: "16k-64k", mwh: 1110, sharePct: 59.6 },
+      { band: "64k-256k", mwh: null, sharePct: 0.1 },
       { band: "256k-1M", mwh: null, sharePct: null },
     ];
     const md = buildModelTooltipMd(valued({ quote: { bands } }), { fetchedAt: null, isBest: false, pricingUrl: "https://portal.neuralwatt.com/energy-pricing", tariff: 10 });
-    assert.ok(md.includes("| Top sizes | 16k-64k (42% · 0.89 Wh) · 256-1k (17% · 0.11 Wh) · 64k-256k (16% · 1.11 Wh) · _+3 more_ |"));
+    const divider = ' | <span style="color:#6b7280;">\u2502</span> | ';
+    const table = [
+      `| ${["Prompt size", "0-256", "256-1k", "1k-4k", "4k-16k", "16k-64k", "64k-256k"].join(divider)} |`,
+      "|:---|:---:|---:|:---:|---:|:---:|---:|:---:|---:|:---:|---:|:---:|---:|",
+      `| ${["Energy (mWh)", "0.046", "1.1", "677", "795", "1110", "\u2014"].join(divider)} |`,
+      `| ${["Requests", "2%", "17%", "8%", "14%", "60%", "&lt;1%"].join(divider)} |`,
+    ].join("\n");
+    assert.ok(md.includes(table), md);
     assert.ok(!md.includes("256k-1M"));
+    assert.ok(!md.includes("more_"));
   });
 
   it("names the band endpoint and its age, separately from the board source", () => {
