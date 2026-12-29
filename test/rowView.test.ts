@@ -290,6 +290,15 @@ describe("rowView — buildModelTooltipMd (debugTooltip extraction)", () => {
     assert.ok(!md.includes("256k-1M"));
   });
 
+  it("names the band endpoint and its age, separately from the board source", () => {
+    const bands = [{ band: "0-256", mwh: 1.1, sharePct: 100 }];
+    const bandsSource = { url: "https://portal.neuralwatt.com/api/energy-pricing/matrix", fetchedAt: "2026-12-29T01:00:00.000Z" };
+    const opts = { fetchedAt: "2026-12-29T01:59:00.000Z", now: new Date("2026-12-29T02:00:00.000Z"), isBest: false, pricingUrl: "https://portal.neuralwatt.com/energy-pricing", tariff: 10 };
+    const line = "_Sizes updated 1h ago \u00b7 portal.neuralwatt.com/api/energy-pricing/matrix_";
+    assert.ok(buildModelTooltipMd(valued({ quote: { bands, bandsSource } }), opts).includes(line));
+    assert.ok(!buildModelTooltipMd(valued({ quote: { bands: [], bandsSource } }), opts).includes("Sizes updated"));
+  });
+
   it("buildSparklineImgTag builds the PNG img tag from spark data, null when unusable", () => {
     const tag = buildSparklineImgTag(spark());
     assert.ok(tag?.startsWith(`<img src="data:image/png;base64,`), tag?.slice(0, 60));

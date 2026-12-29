@@ -12,7 +12,7 @@ This extension **cannot ship hardcoded Neuralwatt domain data. Ever.** That mean
 - energy values, latencies, or any other measurements
 - flex membership lists or tier structure
 
-Everything above is **enumerated from fetched documents at runtime** (`/v1/models` JSON, the energy-pricing board, the perf view, the `/models` portal cards). If a change seems to require a literal, the correct fix is to derive it from a fetched source or add a new fetched source — never to add a constant, and never to add an exception to the invariant test. Display literals that are UI chrome (column headers, command titles, unit suffixes like `mWh`) are fine; anything that states a *fact about Neuralwatt's catalog* is not.
+Everything above is **enumerated from fetched documents at runtime** (`/v1/models` JSON, the energy matrix JSON, the energy-pricing board, the perf view, the `/models` portal cards). If a change seems to require a literal, the correct fix is to derive it from a fetched source or add a new fetched source — never to add a constant, and never to add an exception to the invariant test. Display literals that are UI chrome (column headers, command titles, unit suffixes like `mWh`) are fine; anything that states a *fact about Neuralwatt's catalog* is not.
 
 `test/grepInvariant.test.ts` enforces this on the flex pipeline sources and is blocking. Extending its coverage is welcome; weakening it is forbidden. The pre-existing baked table in `src/core/registry.ts` is documented out-of-scope legacy — do not follow it as a pattern, and do not add to it.
 
@@ -30,7 +30,7 @@ Everything above is **enumerated from fetched documents at runtime** (`/v1/model
 - `src/providers/` — data sources (Neuralwatt HTML board, `/v1/models` JSON catalog, registry)
 - `src/ui/` — tree views and presentation
 - `src/core/` — **pure, VS-Code-free logic** (everything testable under plain node). Keep `vscode` imports out of `core/`; UI concerns stay above it.
-  - `parse.ts` board HTML parsing · `energy.ts` units/derivation · `ranking.ts` value = score ÷ mWh
+  - `parse.ts` board HTML parsing · `energyMatrix.ts` request-size bands · `energy.ts` units/derivation · `ranking.ts` value = score ÷ mWh
   - `flex*.ts` the Flex catalog pipeline (membership, pricing, cards, cache, diagnostics)
   - `registry*.ts` models-registry transform + cache · `scores.ts` benchmark scores · `displayNames.ts` · `sparkline*`/`chartPanel.ts` 48h chart
 - `test/grepInvariant.test.ts` — see Blocking invariants below
@@ -39,14 +39,15 @@ Everything above is **enumerated from fetched documents at runtime** (`/v1/model
 
 ## Data-source truth rules — read before touching anything data-related
 
-The board is scraped from Neuralwatt's **energy-pricing HTML page**; energy pricing has no JSON API. These rules exist because each one was violated or nearly violated once:
+The board (right-now, 7-day typical, 48h trend) is scraped from Neuralwatt's **energy-pricing HTML page**; those figures have no JSON API. Request-size bands come from the **energy matrix JSON**, `https://portal.neuralwatt.com/api/energy-pricing/matrix` (keyless; documented at `https://docs.neuralwatt.com/energy-methodology`). These rules exist because each one was violated or nearly violated once:
 
 1. **Never parse `?view=performance` as the board.** In the performance view `td[1]` is latency, not energy — it silently corrupts every value. Board rows come from the energy view only.
 2. **Flex membership source ranking:** per-ID `data-perf-lane` flex tags in the perf view (authoritative) > `/v1/models` exact `-flex` pricing > `/models` family badges (over-includes fast variants — never use alone).
 3. **`/v1/models`** is the anonymous keyless OpenAI-style JSON catalog — exact flex pricing and `flex_discount_multiplier` come from there. It is not the board.
 4. **Never treat models.dev as flex ground truth** — it is structurally stale for this data.
 5. **No HTTP validators** (ETag/If-Modified-Since). Change detection is SHA-256 over the raw body; keep it that way.
-6. **Provenance is a feature:** every displayed number must stay traceable to an endpoint + fetch time (tooltip Source lines, `neuraldash.debugFlex` evidence dump). Name exact endpoints in commits/PRs that change displayed data.
+6. **Energy matrix** (`src/core/energyMatrix.ts`): join on model `id`, never on name or position. A Speed lane has its own `id` and shares its model's display name. `null` means unknown, never zero. The parser accepts only the `schema_version` it was written for. Fetch at most hourly: the source recomputes about once an hour, and `robots.txt` disallows `/api/` to crawlers. Never scrape the page's size grid as a fallback.
+7. **Provenance is a feature:** every displayed number must stay traceable to an endpoint + fetch time (tooltip Source lines, `neuraldash.debugFlex` evidence dump). Name exact endpoints in commits/PRs that change displayed data.
 
 ## Blocking invariants
 

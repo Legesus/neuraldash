@@ -1,14 +1,14 @@
 import { parse, HTMLElement } from "node-html-parser";
-import { BandEnergy, BandKey, BAND_KEYS, ModelQuote, Snapshot, ParseError, TrendInfo, Sparkline48h, SparklineDirection, SparklinePoint } from "./types";
+import { ModelQuote, Snapshot, ParseError, TrendInfo, Sparkline48h, SparklineDirection, SparklinePoint } from "./types";
 import { isContextBandText } from "./cardFormat";
 import { toSlug } from "./registry";
 import { normalizeMwh } from "./energy";
+import { unknownBands } from "./energyMatrix";
 
 /*
  * Parser probes tables by thead content, not class hashes.
- * Table A: thead contains "48h trend" and "Right now"
- * Table B: thead contains "256k" (size grid)
- * Join on slug; every cell null-safe; 0 tables/0 rows -> ParseError.
+ * Board: thead contains "48h trend" and "Right now"
+ * Every cell null-safe; 0 tables/0 rows -> ParseError.
  */
 
 function cleanText(el: HTMLElement | null | undefined): string {
@@ -16,36 +16,14 @@ function cleanText(el: HTMLElement | null | undefined): string {
   return el.text.trim();
 }
 
-function findTables(root: HTMLElement): { board: HTMLElement | null; grid: HTMLElement | null } {
+function findBoardTable(root: HTMLElement): HTMLElement | null {
   const tables = root.querySelectorAll("table");
-  let board: HTMLElement | null = null;
-  let grid: HTMLElement | null = null;
-
-  for (const t of tables) {
-    const thead = t.querySelector("thead");
-    let headerText = "";
-    if (thead) {
-      headerText = thead.text.toLowerCase();
-    } else {
-      // fallback: first row text
-      const firstTr = t.querySelector("tr");
-      if (firstTr) headerText = firstTr.text.toLowerCase();
-    }
-
-    const isBoard = headerText.includes("48h trend") || (headerText.includes("right now") && headerText.includes("7-day"));
-    const isGrid = headerText.includes("256k") && headerText.includes("0") && headerText.includes("model");
-
-    if (isBoard && !board) board = t;
-    else if (isGrid && !grid) grid = t;
+  for (const table of tables) {
+    const header = table.querySelector("thead") ?? table.querySelector("tr");
+    const headerText = header ? header.text.toLowerCase() : "";
+    if (headerText.includes("48h trend") || (headerText.includes("right now") && headerText.includes("7-day"))) return table;
   }
-
-  // Heuristic fallback: if probes failed but there are exactly 2 tables, assume order board then grid
-  if (!board && !grid && tables.length === 2) {
-    board = tables[0];
-    grid = tables[1];
-  }
-
-  return { board, grid };
+  return null;
 }
 
 function parseTrend(ariaLabel: string | null | undefined): TrendInfo | null {
@@ -294,119 +272,15 @@ function extractBoardRows(board: HTMLElement): Map<string, Partial<ModelQuote>> 
   return map;
 }
 
-function extractGridRows(grid: HTMLElement): Map<string, BandEnergy[]> {
-  const tbody = grid.querySelector("tbody");
-  const container = tbody ?? grid;
-  let rows = container.querySelectorAll("tr");
-  const thead = grid.querySelector("thead");
-  if (!thead && rows.length > 0) {
-    const firstText = rows[0].text.toLowerCase();
-    if (firstText.includes("model") && firstText.includes("256k")) {
-      rows = rows.slice(1) as unknown as HTMLElement[];
-    }
-  }
-
-  const map = new Map<string, BandEnergy[]>();
-
-  for (const row of rows) {
-    const cells = row.querySelectorAll("td");
-    if (cells.length < 1) continue;
-    // name = cells[0] div.num text — but preview rows contain an <a>Preview</a> badge inside the same div.
-    // Reading div.num.text yields "DeepSeek V4-ProPreview" -> wrong slug and failed join.
-    // Strip badge anchors before reading, or take the first text node.
-    const firstCell = cells[0];
-    let displayName = "";
-    const nameDiv = firstCell.querySelector("div.num");
-    if (nameDiv) {
-      // Preview rows: <div class="num">DeepSeek V4-Pro<a>Preview</a></div> -> div.num.text is "DeepSeek V4-ProPreview".
-      // Strip the badge anchor text without relying on cloneNode (not in HTMLElement typings).
-      const anchor = nameDiv.querySelector("a");
-      let raw = cleanText(nameDiv);
-      if (anchor) {
-        const anchorText = cleanText(anchor);
-        if (raw.endsWith(anchorText) && anchorText.length > 0) {
-          raw = raw.slice(0, -anchorText.length).trim();
-        } else {
-          // fallback: regex strip trailing Preview (live badge is always "Preview")
-          raw = raw.replace(/\s*Preview\s*$/, "").trim();
-        }
-      }
-      displayName = raw;
-    } else {
-      const anchor = firstCell.querySelector("a");
-      let raw = cleanText(firstCell);
-      if (anchor) {
-        const anchorText = cleanText(anchor);
-        if (raw.endsWith(anchorText) && anchorText.length > 0) {
-          raw = raw.slice(0, -anchorText.length).trim();
-        } else {
-          raw = raw.replace(/\s*Preview\s*$/, "").trim();
-        }
-      }
-      displayName = raw;
-    }
-    if (!displayName) continue;
-    const slug = toSlug(displayName);
-
-    const bands: BandEnergy[] = [];
-    // cells[1..7] correspond to BAND_KEYS
-    for (let i = 0; i < BAND_KEYS.length; i++) {
-      const idx = 1 + i;
-      if (idx >= cells.length) {
-        bands.push({ band: BAND_KEYS[i], mwh: null, sharePct: null });
-        continue;
-      }
-      const cell = cells[idx];
-      // Check for gathering / mdash null
-      const cellHtml = cell.innerHTML;
-      const cellText = cleanText(cell);
-      const isGathering = cellHtml.includes("Gathering data") || cellText.includes("—") && !cellText.match(/mWh|Wh|kWh/i);
-      // Actually mdash entity decoded to — ; check if mwh absent
-      let mwh: number | null = null;
-      let sharePct: number | null = null;
-
-      if (isGathering) {
-        mwh = null;
-      } else {
-        const numDiv = cell.querySelector("div.num");
-        const energyText = numDiv ? cleanText(numDiv) : cellText.split("\n")[0];
-        // If text is just mdash
-        if (energyText.trim() === "—" || energyText.trim() === "-" || energyText.trim() === "–" || energyText.trim() === "") {
-          mwh = null;
-        } else {
-          mwh = normalizeMwh(energyText);
-        }
-      }
-
-      // share = div.text-[10px].num text like "2.2% of reqs"
-      const shareDiv = cell.querySelector("div.text-\\[10px\\]") ?? cell.querySelector("div.num + div");
-      let shareText = shareDiv ? cleanText(shareDiv) : "";
-      if (!shareText) {
-        // fallback: second line after mwh
-        const shareM = cellText.match(/([\d.]+)%\s*of reqs/i);
-        if (shareM) shareText = shareM[0];
-      }
-      const shareM = shareText.match(/([\d.]+)%/);
-      if (shareM) sharePct = parseFloat(shareM[1]);
-
-      bands.push({ band: BAND_KEYS[i], mwh, sharePct });
-    }
-    map.set(slug, bands);
-  }
-
-  return map;
-}
-
 export function parseSnapshot(html: string, sourceUrl: string, fetchedAt?: string): Snapshot {
   const root = parse(html);
 
-  const { board, grid } = findTables(root);
-  if (!board || !grid) {
-    throw new ParseError("Could not find required tables (board and grid)");
+  const board = findBoardTable(root);
+  if (!board) {
+    throw new ParseError("Could not find the board table");
   }
 
   const boardMap = extractBoardRows(board);
-  const gridMap = extractGridRows(grid);
 
   if (boardMap.size === 0) {
     throw new ParseError("No model rows found in board table");
@@ -416,7 +290,6 @@ export function parseSnapshot(html: string, sourceUrl: string, fetchedAt?: strin
   const at = fetchedAt ?? new Date().toISOString();
 
   for (const [slug, partial] of boardMap) {
-    const bands = gridMap.get(slug) ?? BAND_KEYS.map((b) => ({ band: b, mwh: null, sharePct: null }));
     const quote: ModelQuote = {
       displayName: partial.displayName!,
       slug,
@@ -428,14 +301,11 @@ export function parseSnapshot(html: string, sourceUrl: string, fetchedAt?: strin
       trend: partial.trend ?? null,
       sparkline: partial.sparkline ?? null,
       family: partial.family ?? null,
-      bands,
+      bands: unknownBands(),
       capturedAt: at,
     };
     quotes.push(quote);
   }
-
-  // Include any grid-only models that had no board row (shouldn't happen, but join safety)
-  // Per spec: join on slug, board is authoritative; we don't add extras silently.
 
   quotes.sort((a, b) => a.displayName.localeCompare(b.displayName));
 

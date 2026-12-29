@@ -24,6 +24,7 @@ const FLEX_SOURCES: readonly string[] = [
   "src/core/flexCatalogCards.ts",
   "src/core/flexDiagnostics.ts",
   "src/core/flexCatalogCache.ts",
+  "src/core/energyMatrix.ts",
   "src/core/changes.ts",
   "src/core/drift.ts",
   "src/core/notify.ts",

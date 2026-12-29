@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 export const NEURALWATT_MODELS_URL = "https://api.neuralwatt.com/v1/models";
 export const NEURALWATT_PERF_URL = "https://portal.neuralwatt.com/energy-pricing?view=performance";
 export const NEURALWATT_MODELS_PAGE_URL = "https://portal.neuralwatt.com/models";
+export const NEURALWATT_ENERGY_MATRIX_URL = "https://portal.neuralwatt.com/api/energy-pricing/matrix";
 
 const NEURALWATT_MODELS_UA = "NeuralDash/0.3.0 (+VSCode)";
 const FETCH_TIMEOUT_MS = 30_000;
@@ -49,6 +50,7 @@ export class NeuralwattModelsProvider {
   readonly sourceUrl = NEURALWATT_MODELS_URL;
   readonly perfUrl = NEURALWATT_PERF_URL;
   readonly modelsPageUrl = NEURALWATT_MODELS_PAGE_URL;
+  readonly energyMatrixUrl = NEURALWATT_ENERGY_MATRIX_URL;
 
   constructor(private readonly fetchImpl: typeof fetch = fetch) {}
 
@@ -94,7 +96,15 @@ export class NeuralwattModelsProvider {
   }
 
   async fetchModels(contentHash?: string | null): Promise<NeuralwattModelsResult> {
-    const res = await this.fetchText(this.sourceUrl, "application/json", contentHash);
+    return this.fetchJson(this.sourceUrl, contentHash);
+  }
+
+  async fetchEnergyMatrix(): Promise<NeuralwattModelsResult> {
+    return this.fetchJson(this.energyMatrixUrl);
+  }
+
+  private async fetchJson(url: string, contentHash?: string | null): Promise<NeuralwattModelsResult> {
+    const res = await this.fetchText(url, "application/json", contentHash);
     if (res.status !== "ok") return res;
     let json: unknown;
     try {

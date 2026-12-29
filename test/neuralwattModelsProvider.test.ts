@@ -5,6 +5,7 @@ import {
   NEURALWATT_MODELS_URL,
   NEURALWATT_PERF_URL,
   NEURALWATT_MODELS_PAGE_URL,
+  NEURALWATT_ENERGY_MATRIX_URL,
   NeuralwattModelsProvider,
 } from "../src/providers/neuralwattModelsProvider";
 
@@ -208,5 +209,31 @@ describe("neuralwattModelsProvider.fetchModelsCards", () => {
     const res = await aborts.fetchModelsCards(null);
     assert.equal(res.status, "error");
     if (res.status === "error") assert.equal(res.detail, "Timeout after 30s");
+  });
+});
+
+describe("neuralwattModelsProvider.fetchEnergyMatrix", () => {
+  it("requests the documented matrix endpoint as JSON and returns the parsed body", async () => {
+    let seenUrl = "";
+    let seenHeaders: Record<string, string> = {};
+    const p = new NeuralwattModelsProvider(
+      stubFetch(async (url, init) => {
+        seenUrl = url;
+        seenHeaders = init?.headers as Record<string, string>;
+        return textResponse('{"schema_version":2}', 200);
+      }),
+    );
+    const res = await p.fetchEnergyMatrix();
+    assert.equal(seenUrl, NEURALWATT_ENERGY_MATRIX_URL);
+    assert.equal(seenHeaders.Accept, "application/json");
+    assert.equal(res.status, "ok");
+    if (res.status === "ok") assert.deepEqual(res.json, { schema_version: 2 });
+  });
+
+  it("reports a block and a non-JSON body without throwing", async () => {
+    const blocked = new NeuralwattModelsProvider(stubFetch(async () => textResponse("nope", 403)));
+    assert.equal((await blocked.fetchEnergyMatrix()).status, "blocked");
+    const html = new NeuralwattModelsProvider(stubFetch(async () => textResponse("<html></html>", 200)));
+    assert.equal((await html.fetchEnergyMatrix()).status, "error");
   });
 });

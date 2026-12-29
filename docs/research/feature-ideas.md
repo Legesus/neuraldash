@@ -10,13 +10,13 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | **Snapshot Diff ("What Changed") + Opt-in Alerts** | Proposed #1 | **Build** | **Top 1** | High | Very High | M | Toast fatigue if alerts default on (must follow VS Code Notification UX) | `CacheManager` / `Controller` |
 | 2 | **Local Long-Term History (7d / 30d Trends)** | Proposed #2 | **Build** | **Top 2** | High | Very High | M | Must write to `globalStorageUri` (never `globalState`); needs retention cap | Shares poll hook with #1 |
-| 3 | **Workload Estimator (Selection/File → Per-Band Energy)** | Proposed #4 | **Build** | **Top 3** | Med–High | Very High | S–M | Must use zero-dep heuristic + band-straddle disclosure (no `tiktoken`/WASM) | Existing `parse.ts` 7-band grid |
+| 3 | **Workload Estimator (Selection/File → Per-Band Energy)** | Proposed #4 | **Build** | **Top 3** | Med–High | Very High | S–M | Must use zero-dep heuristic + band-straddle disclosure (no `tiktoken`/WASM) | Existing `energyMatrix.ts` bands |
 | 4 | **"Use This Model" OpenAI-Compatible Config Snippet** | Smaller | **Build** | Quick Win | High | High | S | Never hardcode slugs/efforts; read verbatim from `/v1/models` + `FlexEntry` | `thinking.ts`, `flexCatalog.ts` |
 | 5 | **Drop Redundant `onView`/`onCommand` `activationEvents`** | Smaller | **Build** | Housekeeping | Low (perf/clean) | N/A | XS | None (`engines.vscode` is `^1.85.0`; implicit since `1.74.0`) | None |
 | 6 | **Flex Tradeoff Card & 48h Hold-Bars Chart** | **New #1** | **Build** | Quick Win | Med–High | Very High | S | `flexHoldBars` is already parsed in `perfMetrics.ts` but unused in `chartPanel.ts` | `perfMetrics.ts`, `chartPanel.ts` |
 | 7 | **Capability & Context-Window Board Filter** | **New #2** | **Build** | Next Wave | Med–High | High | S–M | Keep filter state visible in `treeView.description` so hidden rows aren't confusing | `capabilities.ts`, `thinking.ts` |
 | 8 | **Export Board (Markdown / CSV / JSON) w/ Provenance** | Smaller | **Build** | Quick Win | Medium | Medium | S | Output to clipboard or untitled editor (no arbitrary FS writes) | `tree.getBoardData()` |
-| 9 | **Prompt-Size Energy Scaling Curve (7-Band Chart)** | **New #3** | **Build** | Next Wave | Medium | Very High | S–M | Visual density in narrow sidebar webview | `parse.ts` `bands[]`, `chartPanel.ts` |
+| 9 | **Prompt-Size Energy Scaling Curve (7-Band Chart)** | **New #3** | **Build** | Next Wave | Medium | Very High | S–M | Visual density in narrow sidebar webview | `energyMatrix.ts` `bands[]`, `chartPanel.ts` |
 | 10 | **Same-Weights Lane Arbitrage Card** | **New #4** | **Build** | Next Wave | Medium | Very High | S | Must only group when `metadata.huggingface_id` matches verbatim | `thinking.ts` grouping seam |
 | 11 | **Side-by-Side Compare Webview** | Smaller | **Build** | Backlog | Medium | Medium | M | Second webview surface (`WebviewPanel`) to maintain alongside sidebar | `chartPanel.ts` `findChartTarget` |
 | 12 | **`contributes.walkthroughs` Onboarding** | Smaller | **Build** | Backlog | Low–Med | Low | S | Needs theme-aware SVGs; low urgency for power-user audience | `package.json` only |
@@ -60,7 +60,9 @@
 ### 5. Neuralwatt Public Site & Documented API Surface
 * **Anonymous / keyless endpoints (no account required):**
   * `GET https://api.neuralwatt.com/v1/models` — catalog, capabilities, reasoning effort, token pricing, `flex_discount_multiplier` (already fetched by `NeuralwattModelsProvider`).
-  * **No public unauthenticated JSON API** was found for the live energy-pricing board, 48h sparklines, per-band energy grid, or performance metrics. Scraping `portal.neuralwatt.com/energy-pricing?view=energy`, `?view=performance`, and `/models` remains required for anonymous board telemetry.
+  * `GET https://portal.neuralwatt.com/api/energy-pricing/matrix` — per-band energy by model, request counts, cache-hit ratios, the pay-as-you-go rate, and token-price comparisons. Documented at [Energy Methodology](https://docs.neuralwatt.com/energy-methodology); found 2026-12-29 and used by `src/core/energyMatrix.ts`.
+  * `GET https://portal.neuralwatt.com/changelog.rss` — the 50 latest changelog entries with categories (not used yet).
+  * **No public unauthenticated JSON API** was found for the right-now board figures, 48h sparklines, or performance metrics. Scraping `portal.neuralwatt.com/energy-pricing?view=energy`, `?view=performance`, and `/models` remains required for anonymous board telemetry.
 * **Authenticated endpoints** (documented via [docs.neuralwatt.com](https://docs.neuralwatt.com) and ecosystem integrations using `NEURALWATT_API_KEY`):
   * `POST https://api.neuralwatt.com/v1/chat/completions` — returns a top-level `energy` object (`energy_joules`, `energy_kwh`, `avg_power_watts`, `duration_seconds`, `attribution_method`, `attribution_ratio`) or an SSE `: energy {...}` comment before `[DONE]`.
   * `GET https://api.neuralwatt.com/v1/quota` — account balance, subscription kWh allowance, and rate limits.
@@ -101,7 +103,7 @@
   3. Revisit only after Marketplace is unblocked, or ship a standalone, zero-VS-Code-coupling **MCP server** (reusing `src/core/` parsers/cache) that works across VS Code, Cursor, Windsurf, Claude Code, and Cline simultaneously.
 
 ### 4. Workload Estimator (Selection/File → Per-Band Energy & Cost)
-* **User Value:** Medium–High. Directly answers *"I'm about to send this file/diff to an LLM — how much energy and money will each model use?"* using the exact 7-band energy table (`bands[]`) NeuralDash already scrapes in `src/core/parse.ts:297-398`.
+* **User Value:** Medium–High. Directly answers *"I'm about to send this file/diff to an LLM — how much energy and money will each model use?"* using the exact 7-band energy table (`bands[]`) NeuralDash already reads in `src/core/energyMatrix.ts`.
 * **Distinctiveness:** Very High — uniquely leverages Neuralwatt's prompt-size band telemetry.
 * **Effort:** **S–M** — New pure core `src/core/estimator.ts` (zero-dep token heuristic returning `{ estimatedTokens, lowTokens, highTokens, primaryBand, adjacentBand }`, plus per-model energy/cost lookup for standard and Flex rows); command `neuraldash.estimateSelection` in `src/extension.ts` (editor context menu + command palette); output via QuickPick or lightweight `WebviewPanel` reusing `PANEL_CSS`.
 * **AGENTS.md Risk:** Low, provided:
@@ -164,7 +166,7 @@ Every idea below uses fields NeuralDash **already parses at runtime** (except #5
 
 #### 3. Selection / File Workload Estimator (Per-Band Energy & Cost)
 * **User story:** As a developer about to send a selected code block or open file to an LLM, I want a one-click estimate of its token count, matching prompt-size band, and estimated energy/cost across all live board and Flex models.
-* **Data source / endpoint:** Reads the live `bands[]` grid from `https://portal.neuralwatt.com/energy-pricing?view=energy` and `flexMultiplier` / token prices from `https://api.neuralwatt.com/v1/models` (zero new requests), citing snapshot `fetchedAt` and `sourceUrl`.
+* **Data source / endpoint:** Reads the live `bands[]` from `https://portal.neuralwatt.com/api/energy-pricing/matrix` and `flexMultiplier` / token prices from `https://api.neuralwatt.com/v1/models` (zero new requests), citing each quote's `bandsSource`.
 * **Core vs UI modules:** Pure `src/core/estimator.ts` (`estimateTokens(text)` zero-dep heuristic returning `{ tokens, low, high, primaryBand, adjacentBand }`, plus `estimateWorkload(text, valued, flexEntries, tariff)` ranking models by band energy/cost); `src/core/estimatorPanel.ts` (pure HTML builder reusing `PANEL_CSS` and `escapeHtml`, clearly badged `Estimate · heuristic`); `src/extension.ts` registers `neuraldash.estimateWorkload` on editor context menu and command palette.
 * **Tests:** `test/estimator.test.ts` (empty text, short prose, code/punctuation density, non-ASCII text, exact band boundaries + straddle band reporting, missing-band fallback to `typicalMwh`, Flex multiplier scaling, `grepInvariant.test.ts` compliance).
 * **Storage & settings:** No new storage or settings required (reuses `neuraldash.tariffPerKWh`).

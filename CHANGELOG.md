@@ -2,6 +2,10 @@
 
 All notable changes to NeuralDash are documented here.
 
+## Unreleased
+
+- **Fix:** request-size bands (tooltip "Top sizes" and `neuraldash.preferredBand`) now come from the documented JSON at `https://portal.neuralwatt.com/api/energy-pricing/matrix`, joined on model ID and fetched at most hourly. The pricing page's grid changed layout, which left most models without bands and gave one model its Speed lane's figures. Sizes Neuralwatt has not published stay unknown, and the tooltip names the endpoint and its age.
+
 ## 0.7.5 — 2026-12-12
 
 What Changed, pinning, and capability badges:

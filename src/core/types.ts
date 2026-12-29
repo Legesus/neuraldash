@@ -13,6 +13,11 @@ export interface BandEnergy {
   sharePct: number | null;
 }
 
+export interface BandsSource {
+  url: string;
+  fetchedAt: string;
+}
+
 export interface TrendInfo {
   pct: number;
   direction: "inline" | "above" | "below";
@@ -52,6 +57,7 @@ export interface ModelQuote {
   sparkline?: Sparkline48h | null;
   family?: string | null;
   bands: BandEnergy[];
+  bandsSource?: BandsSource | null;
   capturedAt: string;
 }
 

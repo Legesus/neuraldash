@@ -240,6 +240,10 @@ export function buildModelTooltipMd(
     const age = humanizeAge(opts.fetchedAt, opts.now);
     lines.push(`\n_Updated ${escapeMarkdownLocal(age)} · ${escapeMarkdownLocal(sourceLabel(opts.pricingUrl))}_`);
   }
+  if (shown.length > 0 && q.bandsSource) {
+    const age = humanizeAge(q.bandsSource.fetchedAt, opts.now);
+    lines.push(`\n_Sizes updated ${escapeMarkdownLocal(age)} · ${escapeMarkdownLocal(sourceLabel(q.bandsSource.url))}_`);
+  }
   lines.push(tooltipFooter(opts.pricingUrl, q.slug));
   return lines.join("\n");
 }

@@ -17,7 +17,7 @@
 </p>
 
 > [!NOTE]
-> **Unofficial.** NeuralDash is an independent community extension and is not affiliated with or endorsed by Neuralwatt. It reads only Neuralwatt's public pricing pages and the anonymous `/v1/models` catalog; it sends no data and needs no account or API key.
+> **Unofficial.** NeuralDash is an independent community extension and is not affiliated with or endorsed by Neuralwatt. It reads only Neuralwatt's public pricing pages, its documented keyless energy matrix JSON, and the anonymous `/v1/models` catalog; it sends no data and needs no account or API key.
 
 - ⚡ **Live Energy & Perf Board** — `Right now` and `7d typical` energy (μWh / mWh / Wh), TTFT p50/p95, throughput tok/s, and 7d cache hit %.
 - 🔀 **3-Mode Sorting** — **Bang for Buck** (`throughput p50 ÷ energy`), **Fastest**, and **Lowest Price** across both main models and Flex tiers.

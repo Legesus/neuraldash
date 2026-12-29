@@ -13,6 +13,8 @@ import { RegistryCacheManager } from "./core/registryCache";
 import { buildFlexCatalog, harvestDocMultiplier, parseNeuralwattModels } from "./core/flexCatalog";
 import type { FlexEntry, FlexSources, NeuralwattModelsDoc } from "./core/flexCatalog";
 import { buildFlexDiagnostics } from "./core/flexDiagnostics";
+import { energyMatrixDue, isEnergyMatrixDoc, parseEnergyMatrix, withMatrixBands } from "./core/energyMatrix";
+import type { EnergyMatrixDoc } from "./core/energyMatrix";
 import { parseFlexPerfView } from "./core/flexPerf";
 import type { FlexPerfDoc } from "./core/flexPerf";
 import { parseFlexCatalogCards } from "./core/flexCatalogCards";
@@ -37,6 +39,7 @@ import { NEURALWATT_URL } from "./providers/neuralwattProvider";
 
 const ECI_STATE_KEY = "neuraldash.eciDoc";
 const PERF_STATE_KEY = "neuraldash.perfDoc";
+const ENERGY_MATRIX_STATE_KEY = "neuraldash.energyMatrix";
 const NOTIFY_MUTE_KEY = "neuraldash.notifyMuteUntil";
 const NOTIFY_DRIFT_KEY = "neuraldash.notifyAlertedDrift";
 const NOTIFY_CHANGES_KEY = "neuraldash.notifyAlertedChanges";
@@ -71,6 +74,8 @@ export class Controller {
   private eciDoc: EciDoc | null = null;
   private eciFetching = false;
   private perfDoc: PerfMetricsDoc | null = null;
+  private energyMatrix: EnergyMatrixDoc | null = null;
+  private energyMatrixFetching = false;
   private changesSeq = 0;
   private changesCapture: BoardState | null = null;
   private changeNames: ReadonlyMap<string, string> = new Map();
@@ -138,6 +143,8 @@ export class Controller {
     if (isEciDoc(storedEci)) this.eciDoc = storedEci;
     const storedPerf = this.context.globalState.get<unknown>(PERF_STATE_KEY);
     if (isPerfMetricsDoc(storedPerf)) this.perfDoc = storedPerf;
+    const storedMatrix = this.context.globalState.get<unknown>(ENERGY_MATRIX_STATE_KEY);
+    if (isEnergyMatrixDoc(storedMatrix)) this.energyMatrix = storedMatrix;
 
     // stale-first render
     const cached = await this.cache.load();
@@ -211,7 +218,8 @@ export class Controller {
     else if (!this.boardPresent) void this.refreshChanges(null, false, null, null);
   }
 
-  private render(snapshot: Snapshot, boardPresent = true, allowNotify = false): void {
+  private render(board: Snapshot, boardPresent = true, allowNotify = false, trackChanges = true): void {
+    const snapshot = withMatrixBands(board, this.energyMatrix);
     const tariff = this.readTariff();
     const preferred = this.readPreferredBand();
     const bundledPath = resolveBundledScoresPath(this.extensionRoot);
@@ -238,6 +246,7 @@ export class Controller {
     this.treeView.title = SORT_TITLES[sortOrder];
     const myModel = vscode.workspace.getConfiguration("neuraldash").get<string>("myModel", "");
     this.statusBar.update(myModel, enriched, sortOrder);
+    if (!trackChanges) return;
     const flexCapture = captureFlexState(flexCatalog, this.flexV1DocCache !== null || this.flexPerfDocCache !== null);
     const priceCapture = capturePricesState(this.flexV1DocCache);
     void this.refreshChanges(snapshot, boardPresent, flexCapture, priceCapture, allowNotify);
@@ -431,6 +440,7 @@ export class Controller {
       // Registry + flex catalog refreshes ride the board cycle but never block it.
       void this.refreshRegistry();
       void this.refreshFlexCatalog();
+      void this.refreshEnergyMatrix();
       void this.refreshBenchmarks();
       const cached = await this.cache.load();
       const etag = cached.etag;
@@ -600,6 +610,25 @@ export class Controller {
 
   getEciDoc(): EciDoc | null {
     return this.eciDoc;
+  }
+
+  private async refreshEnergyMatrix(): Promise<void> {
+    if (this.energyMatrixFetching || !energyMatrixDue(this.energyMatrix, new Date())) return;
+    this.energyMatrixFetching = true;
+    try {
+      const result = await this.flexProvider.fetchEnergyMatrix();
+      if (result.status !== "ok") return;
+      const parsed = parseEnergyMatrix(result.json, this.flexProvider.energyMatrixUrl, new Date().toISOString());
+      if (!parsed) return;
+      this.energyMatrix = parsed;
+      const cached = await this.cache.load();
+      if (cached.snapshot) this.render(cached.snapshot, this.boardPresent, false, false);
+      await this.context.globalState.update(ENERGY_MATRIX_STATE_KEY, parsed);
+    } catch {
+      return;
+    } finally {
+      this.energyMatrixFetching = false;
+    }
   }
 
   private async refreshFlexCatalog(): Promise<void> {

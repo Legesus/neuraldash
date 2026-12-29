@@ -17,7 +17,7 @@ if (!fs.existsSync(outDir)) {
 }
 
 const { NEURALWATT_URL } = require(path.join(outDir, "providers", "neuralwattProvider.js"));
-const { NEURALWATT_MODELS_URL, NEURALWATT_MODELS_PAGE_URL } = require(path.join(outDir, "providers", "neuralwattModelsProvider.js"));
+const { NEURALWATT_MODELS_URL, NEURALWATT_MODELS_PAGE_URL, NEURALWATT_ENERGY_MATRIX_URL } = require(path.join(outDir, "providers", "neuralwattModelsProvider.js"));
 const { MODELS_DEV_API_URL } = require(path.join(outDir, "providers", "modelsDevProvider.js"));
 const { parseSnapshot } = require(path.join(outDir, "core", "parse.js"));
 const { parseNeuralwattModels } = require(path.join(outDir, "core", "flexCatalog.js"));
@@ -41,6 +41,7 @@ const [boardHtml, v1Raw, cardsHtml, modelsDevRaw] = await Promise.all([
   capture(NEURALWATT_MODELS_URL, "v1-models.json"),
   capture(NEURALWATT_MODELS_PAGE_URL, "models-page.html"),
   capture(MODELS_DEV_API_URL, "models-dev-api.json"),
+  capture(NEURALWATT_ENERGY_MATRIX_URL, "energy-matrix.json"),
 ]);
 
 const fetchedAt = new Date().toISOString();
