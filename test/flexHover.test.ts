@@ -249,11 +249,12 @@ describe("flexHover - same-weights thinking note on Flex hovers", () => {
   it("labels the base model's evals as such, and omits them without a base row", () => {
     const row = boardRow();
     row.quote.evals = [
-      { suite: "Science", accuracyPct: 92.4, ci95: null, period: null, source: { url: PRICING_URL, fetchedAt: "2026-12-29T01:00:00.000Z" } },
+      { suite: "Science", accuracyPct: 92.4, ci95: null, period: null, measuredOn: null, source: { url: PRICING_URL, fetchedAt: "2026-12-29T01:00:00.000Z" } },
     ];
     const md = buildFlexTooltipMd(entry(), sources(), row, { pricingUrl: PRICING_URL });
     assert.ok(md.includes("| Neuralwatt evals (base model) |"), md);
     assert.ok(md.includes("92.4%"));
+    assert.ok(!md.includes("Measured on"));
     assert.ok(!buildFlexTooltipMd(entry(), sources(), null, { pricingUrl: PRICING_URL }).includes("evals"));
   });
 });

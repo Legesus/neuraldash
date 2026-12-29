@@ -309,8 +309,8 @@ describe("rowView — buildModelTooltipMd (debugTooltip extraction)", () => {
 
   it("shows Neuralwatt evals side by side with their range, period, and oldest fetch", () => {
     const evals = [
-      { suite: "Science (one pass)", accuracyPct: 92.4, ci95: { low: 88.9, high: 96 }, period: "Run 2026-12-25", source: { url: "https://portal.neuralwatt.com/energy-pricing?view=performance&benchmark=a", fetchedAt: "2026-12-29T01:00:00.000Z" } },
-      { suite: "Agent | tasks", accuracyPct: 78, ci95: null, period: null, source: { url: "https://portal.neuralwatt.com/energy-pricing?view=performance&benchmark=b", fetchedAt: "2026-12-28T23:00:00.000Z" } },
+      { suite: "Science (one pass)", accuracyPct: 92.4, ci95: { low: 88.9, high: 96 }, period: "Run 2026-12-25", measuredOn: "Base Model", source: { url: "https://portal.neuralwatt.com/energy-pricing?view=performance&benchmark=a", fetchedAt: "2026-12-29T01:00:00.000Z" } },
+      { suite: "Agent | tasks", accuracyPct: 78, ci95: null, period: null, measuredOn: null, source: { url: "https://portal.neuralwatt.com/energy-pricing?view=performance&benchmark=b", fetchedAt: "2026-12-28T23:00:00.000Z" } },
     ];
     const opts = { fetchedAt: null, now: new Date("2026-12-29T02:00:00.000Z"), isBest: false, pricingUrl: "https://portal.neuralwatt.com/energy-pricing", tariff: 10 };
     const divider = ' | <span style="color:#6b7280;">\u2502</span> | ';
@@ -321,6 +321,7 @@ describe("rowView — buildModelTooltipMd (debugTooltip extraction)", () => {
       `| ${["Accuracy", "92.4%", "78.0%"].join(divider)} |`,
       `| ${["95% range", "88.9\u201396.0%", "\u2014"].join(divider)} |`,
       `| ${["Tested", "Run 2026-12-25", "\u2014"].join(divider)} |`,
+      `| ${["Measured on", "Base Model", "this model"].join(divider)} |`,
     ].join("\n");
     assert.ok(md.includes(table), md);
     assert.ok(md.includes("_Evals updated 3h ago \u00b7 portal.neuralwatt.com/energy-pricing?view=performance_"), md);

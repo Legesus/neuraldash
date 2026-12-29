@@ -4,7 +4,7 @@ All notable changes to NeuralDash are documented here.
 
 ## 0.8.0 — 2026-12-29
 
-- **Neuralwatt evals** — tooltips show Neuralwatt's published accuracy for GPQA Diamond (one pass), tau2-bench airline, and BBEH Mini, with the 95% range and test period, read from `https://portal.neuralwatt.com/energy-pricing?view=performance` (`&benchmark=gpqa_standalone`, `tau2`, `bbeh_mini`) at most once a day. Results appear only on the exact model tested; Flex rows show their base model's evals, labelled as such. Evals do not affect ranking.
+- **Neuralwatt evals** — tooltips show Neuralwatt's published accuracy for GPQA Diamond (one pass), tau2-bench airline, and BBEH Mini, with the 95% range and test period, read from `https://portal.neuralwatt.com/energy-pricing?view=performance` (`&benchmark=gpqa_standalone`, `tau2`, `bbeh_mini`) at most once a day. A variant without its own result shows its base model's, marked "Measured on"; Flex rows show their base model's evals, labelled as such. Evals do not affect ranking.
 
 ## 0.7.6 — 2026-12-29
 

@@ -23,6 +23,7 @@ export interface ModelEval {
   accuracyPct: number;
   ci95: { low: number; high: number } | null;
   period: string | null;
+  measuredOn: string | null;
   source: DocumentSource;
 }
 

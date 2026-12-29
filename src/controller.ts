@@ -228,7 +228,7 @@ export class Controller {
   }
 
   private render(board: Snapshot, boardPresent = true, allowNotify = false, trackChanges = true): void {
-    const snapshot = withEvals(withMatrixBands(board, this.energyMatrix), this.evalSuites);
+    const snapshot = withEvals(withMatrixBands(board, this.energyMatrix), this.evalSuites, this.flexV1DocCache);
     const tariff = this.readTariff();
     const preferred = this.readPreferredBand();
     const bundledPath = resolveBundledScoresPath(this.extensionRoot);

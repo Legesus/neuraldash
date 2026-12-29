@@ -1,6 +1,7 @@
 import { parse } from "node-html-parser";
 import type { HTMLElement } from "node-html-parser";
-import type { DocumentSource, ModelEval, Snapshot } from "./types";
+import type { NeuralwattModelsDoc } from "./flexCatalog";
+import type { DocumentSource, ModelEval, ModelQuote, Snapshot } from "./types";
 
 const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const RETRY_INTERVAL_MS = 60 * 60 * 1000;
@@ -58,14 +59,36 @@ export function parseEvalSuite(html: string, url: string, fetchedAt: string): Ev
   return results.length > 0 ? { label, source: { url, fetchedAt }, results } : null;
 }
 
-export function withEvals(snapshot: Snapshot, suites: readonly EvalSuite[]): Snapshot {
-  const evalsFor = (slug: string): ModelEval[] =>
-    suites.flatMap((suite) =>
-      suite.results
-        .filter((r) => r.modelId === slug)
-        .map(({ accuracyPct, ci95, period }) => ({ suite: suite.label, accuracyPct, ci95, period, source: suite.source })),
-    );
-  return { ...snapshot, quotes: snapshot.quotes.map((quote) => ({ ...quote, evals: evalsFor(quote.slug) })) };
+function catalogModelIds(catalog: NeuralwattModelsDoc): Map<string, string> {
+  const modelIds = new Map<string, string>();
+  for (const entry of catalog.data as readonly unknown[]) {
+    if (!isRecord(entry) || typeof entry.id !== "string" || !isRecord(entry.metadata)) continue;
+    if (typeof entry.metadata.model_id === "string") modelIds.set(entry.id, entry.metadata.model_id);
+  }
+  return modelIds;
+}
+
+function baseQuotes(slug: string, quotes: readonly ModelQuote[], modelIds: ReadonlyMap<string, string>): ModelQuote[] {
+  const ownModelId = modelIds.get(slug);
+  return quotes
+    .filter((q) => slug.startsWith(`${q.slug}-`))
+    .filter((q) => ownModelId === undefined || modelIds.get(q.slug) === ownModelId)
+    .sort((a, b) => b.slug.length - a.slug.length);
+}
+
+export function withEvals(snapshot: Snapshot, suites: readonly EvalSuite[], catalog: NeuralwattModelsDoc | null): Snapshot {
+  const modelIds = catalog ? catalogModelIds(catalog) : null;
+  const evalsFor = (quote: ModelQuote): ModelEval[] => {
+    const candidates = [quote, ...(modelIds ? baseQuotes(quote.slug, snapshot.quotes, modelIds) : [])];
+    return suites.flatMap((suite) => {
+      const tested = candidates.find((q) => suite.results.some((r) => r.modelId === q.slug));
+      const result = suite.results.find((r) => r.modelId === tested?.slug);
+      if (!tested || !result) return [];
+      const { accuracyPct, ci95, period } = result;
+      return [{ suite: suite.label, accuracyPct, ci95, period, measuredOn: tested === quote ? null : tested.displayName, source: suite.source }];
+    });
+  };
+  return { ...snapshot, quotes: snapshot.quotes.map((quote) => ({ ...quote, evals: evalsFor(quote) })) };
 }
 
 export function evalSuiteDue(suites: readonly EvalSuite[], url: string, now: Date): boolean {

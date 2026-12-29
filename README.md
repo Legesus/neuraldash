@@ -59,7 +59,7 @@ Install NeuralDash from the [Open VSX Registry](https://open-vsx.org/extension/L
 - **Drift** — your `myModel` and pinned models are flagged when right-now energy differs from their 7-day typical by more than `neuraldash.changes.driftThresholdPct`. Drift clears itself when energy comes back within the threshold.
 - **Opt-in alerts** — with `neuraldash.changes.notify` on, at most one pop-up per poll about your watched models, with `Show` and `Mute for today`.
 - **Pinned models** — right-click a row to `Pin Model`; pinned models float to the top of the Energy Board.
-- **Neuralwatt evals** — tooltips show Neuralwatt's published accuracy results with their 95% range and test period, for the models it has tested.
+- **Neuralwatt evals** — tooltips show Neuralwatt's published accuracy results with their 95% range and test period, for the models it has tested. Variants without their own result show their base model's, marked "Measured on".
 - **Capability badges** — vision / tools / json / audio, context window and effort, shown in row descriptions and tooltips.
 - Polling with SHA-256 change detection, 30s timeout, failure backoff (cap 120 min).
 

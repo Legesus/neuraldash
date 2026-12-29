@@ -332,6 +332,7 @@ export function evalSection(evals: readonly ModelEval[] | undefined, title: stri
     columnRow("Accuracy", evals.map((e) => `${e.accuracyPct.toFixed(1)}%`)),
     columnRow("95% range", evals.map((e) => (e.ci95 ? `${e.ci95.low.toFixed(1)}\u2013${e.ci95.high.toFixed(1)}%` : "\u2014"))),
     columnRow("Tested", evals.map((e) => (e.period ? escapeTableCell(e.period) : "\u2014"))),
+    ...(evals.some((e) => e.measuredOn) ? [columnRow("Measured on", evals.map((e) => (e.measuredOn ? escapeTableCell(e.measuredOn) : "this model")))] : []),
   ].join("\n");
   const age = humanizeAge(oldest.fetchedAt, now);
   return { table, sourceLine: `_Evals updated ${escapeMarkdownLocal(age)} \u00b7 ${escapeMarkdownLocal(evalSourceLabel(oldest.url))}_` };

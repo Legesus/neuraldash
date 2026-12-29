@@ -21,7 +21,7 @@ A model the user has singled out: the configured `myModel` or any pinned model.
 _Avoid_: favourite, tracked model
 
 **Eval**:
-Neuralwatt's own published accuracy result for a model it serves, on one named test, with the period it was run. Belongs to the exact model it was measured on.
+Neuralwatt's own published accuracy result for a model it serves, on one named test, with the period it was run. Belongs to the exact model it was measured on; a variant may show its base model's eval only when labelled as such.
 _Avoid_: benchmark, score
 
 **Benchmark**:
