@@ -30,11 +30,11 @@ Everything above is **enumerated from fetched documents at runtime** (`/v1/model
 - `src/providers/` — data sources (Neuralwatt HTML board, `/v1/models` JSON catalog, registry)
 - `src/ui/` — tree views and presentation
 - `src/core/` — **pure, VS-Code-free logic** (everything testable under plain node). Keep `vscode` imports out of `core/`; UI concerns stay above it.
-  - `parse.ts` board HTML parsing · `energyMatrix.ts` request-size bands · `energy.ts` units/derivation · `ranking.ts` value = score ÷ mWh
+  - `parse.ts` board HTML parsing · `energyMatrix.ts` request-size bands · `evals.ts` Neuralwatt evals · `energy.ts` units/derivation · `ranking.ts` value = score ÷ mWh
   - `flex*.ts` the Flex catalog pipeline (membership, pricing, cards, cache, diagnostics)
   - `registry*.ts` models-registry transform + cache · `scores.ts` benchmark scores · `displayNames.ts` · `sparkline*`/`chartPanel.ts` 48h chart
 - `test/grepInvariant.test.ts` — see Blocking invariants below
-- `data/scores.json` ships **empty by design** (`{"scores": {}}`); rows show "no benchmark" until a licensed score source lands. Users can override via `neuraldash.scoresOverridePath`.
+- `data/scores.json` ships **empty by design** (`{"scores": {}}`); rows show "no benchmark" until a licensed score source lands. This covers the bundled file only, not scores fetched live. Users can override via `neuraldash.scoresOverridePath`.
 - `*.vsix` at the repo root are local build artifacts (gitignored). Never commit or publish test builds.
 
 ## Data-source truth rules — read before touching anything data-related
@@ -47,7 +47,8 @@ The board (right-now, 7-day typical, 48h trend) is scraped from Neuralwatt's **e
 4. **Never treat models.dev as flex ground truth** — it is structurally stale for this data.
 5. **No HTTP validators** (ETag/If-Modified-Since). Change detection is SHA-256 over the raw body; keep it that way.
 6. **Energy matrix** (`src/core/energyMatrix.ts`): join on model `id`, never on name or position. A Speed lane has its own `id` and shares its model's display name. `null` means unknown, never zero. The parser accepts only the `schema_version` it was written for. Fetch at most hourly: the source recomputes about once an hour, and `robots.txt` disallows `/api/` to crawlers. Never scrape the page's size grid as a fallback.
-7. **Provenance is a feature:** every displayed number must stay traceable to an endpoint + fetch time (tooltip Source lines, `neuraldash.debugFlex` evidence dump). Name exact endpoints in commits/PRs that change displayed data.
+7. **Neuralwatt evals** (`src/core/evals.ts`) are published by Neuralwatt on the performance view and shown with credit, test period, and 95% range. They are display only: never feed them into ranking or `scores.json`. Join on the exact model ID; Speed and Fast rows never borrow a result, and Flex rows show the base model's evals labelled as such. A page whose active suite is not the requested one is rejected. Fetch each suite at most once a day.
+8. **Provenance is a feature:** every displayed number must stay traceable to an endpoint + fetch time (tooltip Source lines, `neuraldash.debugFlex` evidence dump). Name exact endpoints in commits/PRs that change displayed data.
 
 ## Blocking invariants
 

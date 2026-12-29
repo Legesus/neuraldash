@@ -2,6 +2,10 @@
 
 All notable changes to NeuralDash are documented here.
 
+## 0.8.0 — 2026-12-29
+
+- **Neuralwatt evals** — tooltips show Neuralwatt's published accuracy for GPQA Diamond (one pass), tau2-bench airline, and BBEH Mini, with the 95% range and test period, read from `https://portal.neuralwatt.com/energy-pricing?view=performance` (`&benchmark=gpqa_standalone`, `tau2`, `bbeh_mini`) at most once a day. Results appear only on the exact model tested; Flex rows show their base model's evals, labelled as such. Evals do not affect ranking.
+
 ## 0.7.6 — 2026-12-29
 
 - **Fix:** request-size bands (in tooltips and `neuraldash.preferredBand`) now come from the documented JSON at `https://portal.neuralwatt.com/api/energy-pricing/matrix`, joined on model ID and fetched at most hourly. The pricing page's grid changed layout, which left most models without bands and gave one model its Speed lane's figures. Sizes Neuralwatt has not published stay unknown, and the tooltip names the endpoint and its age.

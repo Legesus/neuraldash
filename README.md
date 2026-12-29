@@ -59,6 +59,7 @@ Install NeuralDash from the [Open VSX Registry](https://open-vsx.org/extension/L
 - **Drift** — your `myModel` and pinned models are flagged when right-now energy differs from their 7-day typical by more than `neuraldash.changes.driftThresholdPct`. Drift clears itself when energy comes back within the threshold.
 - **Opt-in alerts** — with `neuraldash.changes.notify` on, at most one pop-up per poll about your watched models, with `Show` and `Mute for today`.
 - **Pinned models** — right-click a row to `Pin Model`; pinned models float to the top of the Energy Board.
+- **Neuralwatt evals** — tooltips show Neuralwatt's published accuracy results with their 95% range and test period, for the models it has tested.
 - **Capability badges** — vision / tools / json / audio, context window and effort, shown in row descriptions and tooltips.
 - Polling with SHA-256 change detection, 30s timeout, failure backoff (cap 120 min).
 
@@ -84,6 +85,8 @@ Install NeuralDash from the [Open VSX Registry](https://open-vsx.org/extension/L
 ## Scores
 
 Live scores come from the [Epoch Capabilities Index (ECI)](https://epoch.ai/eci), read from Epoch AI's [benchmark data download](https://epoch.ai/benchmarks/use-this-data) (`https://epoch.ai/data/benchmark_data.zip`, `epoch_capabilities_index/eci_scores.csv`) at most once a day. Data © Epoch AI, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Board models are matched to ECI rows by normalized name (slug, then display name, then family); ambiguous or unknown models stay `no benchmark`. Each tooltip names the ECI row it used.
+
+**Neuralwatt evals** are separate from these scores. They are Neuralwatt's own published results for the models it serves, read from its [performance page](https://portal.neuralwatt.com/energy-pricing?view=performance#benchmark-results) at most once a day and shown for information only; they never affect ranking.
 
 Bundled and override scores take precedence over live ECI scores. `data/scores.json` schema:
 

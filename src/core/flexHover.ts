@@ -1,7 +1,7 @@
 import type { FlexEntry, FlexSources } from "./flexCatalog";
 import type { ValuedQuote } from "./types";
 import { tierComparisonTable, flexEnergyTable, formatPrice } from "./cardFormat";
-import { escapeMarkdownLocal, tooltipFooter } from "./rowView";
+import { escapeMarkdownLocal, evalSection, tooltipFooter } from "./rowView";
 import { formatContextTokens } from "./flex";
 import { formatThinkingLine } from "./thinking";
 import type { FlexHoldBars, P50P95 } from "./perfMetrics";
@@ -66,12 +66,15 @@ export function buildFlexTooltipMd(
     lines.push("", ...energyTable);
   }
 
+  const evals = evalSection(base?.quote.evals, "Neuralwatt evals (base model)");
+  if (evals) lines.push("", evals.table);
   if (opts.thinking) lines.push("", formatThinkingLine(opts.thinking));
 
   const capSection = capabilityTooltipSection(opts.capabilities ?? null);
   if (capSection) lines.push("", capSection);
 
   lines.push(`\n_${escapeMarkdownLocal(flexSourcesLine(entry))}_`);
+  if (evals) lines.push(`\n${evals.sourceLine}`);
   lines.push(tooltipFooter(opts.pricingUrl, entry.slug));
   return lines.join("\n");
 }

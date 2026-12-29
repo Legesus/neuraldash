@@ -20,6 +20,14 @@ _Avoid_: cheap tier, batch tier
 A model the user has singled out: the configured `myModel` or any pinned model.
 _Avoid_: favourite, tracked model
 
+**Eval**:
+Neuralwatt's own published accuracy result for a model it serves, on one named test, with the period it was run. Belongs to the exact model it was measured on.
+_Avoid_: benchmark, score
+
+**Benchmark**:
+An independent capability score for a model from a source other than Neuralwatt.
+_Avoid_: eval, rating
+
 ## Changes
 
 **Baseline**:

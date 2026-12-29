@@ -15,6 +15,8 @@ import type { FlexEntry, FlexSources, NeuralwattModelsDoc } from "./core/flexCat
 import { buildFlexDiagnostics } from "./core/flexDiagnostics";
 import { energyMatrixDue, isEnergyMatrixDoc, parseEnergyMatrix, withMatrixBands } from "./core/energyMatrix";
 import type { EnergyMatrixDoc } from "./core/energyMatrix";
+import { evalRetryAllowed, evalSuiteDue, isEvalSuiteList, parseEvalSuite, withEvals } from "./core/evals";
+import type { EvalSuite } from "./core/evals";
 import { parseFlexPerfView } from "./core/flexPerf";
 import type { FlexPerfDoc } from "./core/flexPerf";
 import { parseFlexCatalogCards } from "./core/flexCatalogCards";
@@ -34,12 +36,14 @@ import { eciScoreTable, isEciDoc } from "./core/eciScores";
 import type { EciDoc } from "./core/eciScores";
 import { fetchEpochEci } from "./providers/epochProvider";
 import type { RegistryDataProvider } from "./providers/modelsDevProvider";
+import { NEURALWATT_EVAL_URLS } from "./providers/neuralwattModelsProvider";
 import type { NeuralwattModelsProvider } from "./providers/neuralwattModelsProvider";
 import { NEURALWATT_URL } from "./providers/neuralwattProvider";
 
 const ECI_STATE_KEY = "neuraldash.eciDoc";
 const PERF_STATE_KEY = "neuraldash.perfDoc";
 const ENERGY_MATRIX_STATE_KEY = "neuraldash.energyMatrix";
+const EVALS_STATE_KEY = "neuraldash.evalSuites";
 const NOTIFY_MUTE_KEY = "neuraldash.notifyMuteUntil";
 const NOTIFY_DRIFT_KEY = "neuraldash.notifyAlertedDrift";
 const NOTIFY_CHANGES_KEY = "neuraldash.notifyAlertedChanges";
@@ -76,6 +80,9 @@ export class Controller {
   private perfDoc: PerfMetricsDoc | null = null;
   private energyMatrix: EnergyMatrixDoc | null = null;
   private energyMatrixFetching = false;
+  private evalSuites: EvalSuite[] = [];
+  private evalsFetching = false;
+  private readonly evalAttempts = new Map<string, number>();
   private changesSeq = 0;
   private changesCapture: BoardState | null = null;
   private changeNames: ReadonlyMap<string, string> = new Map();
@@ -145,6 +152,8 @@ export class Controller {
     if (isPerfMetricsDoc(storedPerf)) this.perfDoc = storedPerf;
     const storedMatrix = this.context.globalState.get<unknown>(ENERGY_MATRIX_STATE_KEY);
     if (isEnergyMatrixDoc(storedMatrix)) this.energyMatrix = storedMatrix;
+    const storedEvals = this.context.globalState.get<unknown>(EVALS_STATE_KEY);
+    if (isEvalSuiteList(storedEvals)) this.evalSuites = storedEvals;
 
     // stale-first render
     const cached = await this.cache.load();
@@ -219,7 +228,7 @@ export class Controller {
   }
 
   private render(board: Snapshot, boardPresent = true, allowNotify = false, trackChanges = true): void {
-    const snapshot = withMatrixBands(board, this.energyMatrix);
+    const snapshot = withEvals(withMatrixBands(board, this.energyMatrix), this.evalSuites);
     const tariff = this.readTariff();
     const preferred = this.readPreferredBand();
     const bundledPath = resolveBundledScoresPath(this.extensionRoot);
@@ -441,6 +450,7 @@ export class Controller {
       void this.refreshRegistry();
       void this.refreshFlexCatalog();
       void this.refreshEnergyMatrix();
+      void this.refreshEvals();
       void this.refreshBenchmarks();
       const cached = await this.cache.load();
       const etag = cached.etag;
@@ -612,6 +622,35 @@ export class Controller {
     return this.eciDoc;
   }
 
+  private async rerenderWithoutChanges(): Promise<void> {
+    const cached = await this.cache.load();
+    if (cached.snapshot) this.render(cached.snapshot, this.boardPresent, false, false);
+  }
+
+  private async refreshEvals(): Promise<void> {
+    if (this.evalsFetching) return;
+    this.evalsFetching = true;
+    try {
+      for (const url of NEURALWATT_EVAL_URLS) {
+        const now = new Date();
+        if (!evalSuiteDue(this.evalSuites, url, now) || !evalRetryAllowed(this.evalAttempts.get(url), now)) continue;
+        this.evalAttempts.set(url, now.getTime());
+        const result = await this.flexProvider.fetchEvalSuite(url);
+        if (result.status === "blocked") return;
+        const parsed = result.status === "ok" ? parseEvalSuite(result.html, url, new Date().toISOString()) : null;
+        if (!parsed) continue;
+        const suites = [...this.evalSuites.filter((s) => s.source.url !== url), parsed];
+        this.evalSuites = NEURALWATT_EVAL_URLS.flatMap((known) => suites.filter((s) => s.source.url === known));
+        await this.rerenderWithoutChanges();
+        await this.context.globalState.update(EVALS_STATE_KEY, this.evalSuites);
+      }
+    } catch {
+      return;
+    } finally {
+      this.evalsFetching = false;
+    }
+  }
+
   private async refreshEnergyMatrix(): Promise<void> {
     if (this.energyMatrixFetching || !energyMatrixDue(this.energyMatrix, new Date())) return;
     this.energyMatrixFetching = true;
@@ -621,8 +660,7 @@ export class Controller {
       const parsed = parseEnergyMatrix(result.json, this.flexProvider.energyMatrixUrl, new Date().toISOString());
       if (!parsed) return;
       this.energyMatrix = parsed;
-      const cached = await this.cache.load();
-      if (cached.snapshot) this.render(cached.snapshot, this.boardPresent, false, false);
+      await this.rerenderWithoutChanges();
       await this.context.globalState.update(ENERGY_MATRIX_STATE_KEY, parsed);
     } catch {
       return;

@@ -1,0 +1,207 @@
+<html><body>
+<section id="benchmark-results" aria-labelledby="benchmark-results-heading" data-benchmark-board>
+    <div>
+        <div>
+            <div>Weekly evaluation</div>
+            <h2 id="benchmark-results-heading">Benchmark results</h2>
+            <p>Each model's latest week with enough coverage, from runs against the models we serve. Expand a model for coverage and settings.</p>
+        </div>
+        <a href="/docs/benchmarks/methodology">Methodology &rarr;</a>
+    </div>
+    <div>
+        <nav aria-label="Benchmark suite">
+            <a href="/energy-pricing?view=performance&amp;benchmark=gpqa_standalone&amp;benchmark_sort=accuracy&amp;benchmark_dir=desc#benchmark-results"
+                data-benchmark-suite="gpqa_standalone">GPQA Diamond (one pass)</a>
+            <a href="/energy-pricing?view=performance&amp;benchmark=gpqa&amp;benchmark_sort=accuracy&amp;benchmark_dir=desc#benchmark-results"
+                data-benchmark-suite="gpqa">GPQA Diamond (weekly)</a>
+            <a href="/energy-pricing?view=performance&amp;benchmark=tau2&amp;benchmark_sort=accuracy&amp;benchmark_dir=desc#benchmark-results"
+               aria-current="page" data-benchmark-suite="tau2">tau2-bench airline</a>
+            <a href="/energy-pricing?view=performance&amp;benchmark=bbeh_mini&amp;benchmark_sort=accuracy&amp;benchmark_dir=desc#benchmark-results"
+                data-benchmark-suite="bbeh_mini">BBEH Mini</a>
+        </nav>
+        <span>Week of 2026-12-21 to 2026-12-27</span>
+    </div>
+    <div>
+        <div role="region" aria-label="tau2-bench airline results">
+            <div
+                 role="group" aria-label="Sort benchmarks" data-benchmark-mobile-sort>
+                <span>Sort</span>
+    <a href="/energy-pricing?view=performance&amp;benchmark=tau2&amp;benchmark_sort=accuracy&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Accuracy, sorted descending. Sort ascending"
+       data-benchmark-sort="accuracy" data-next-direction="asc">Accuracy <span aria-hidden="true">↓</span></a>
+    <a href="/energy-pricing?view=performance&amp;benchmark=tau2&amp;benchmark_sort=output_tokens&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Median output tokens. Sort ascending"
+       data-benchmark-sort="output_tokens" data-next-direction="asc">Median output tokens</a>
+    <a href="/energy-pricing?view=performance&amp;benchmark=tau2&amp;benchmark_sort=cost&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Est. token cost. Sort ascending"
+       data-benchmark-sort="cost" data-next-direction="asc">Est. token cost</a>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Model</th>
+                        <th scope="col">
+    <a href="/energy-pricing?view=performance&amp;benchmark=tau2&amp;benchmark_sort=accuracy&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Accuracy, sorted descending. Sort ascending"
+       data-benchmark-sort="accuracy" data-next-direction="asc">Accuracy <span aria-hidden="true">↓</span></a>
+</th>
+                        <th scope="col">
+    <a href="/energy-pricing?view=performance&amp;benchmark=tau2&amp;benchmark_sort=output_tokens&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Median output tokens. Sort ascending"
+       data-benchmark-sort="output_tokens" data-next-direction="asc">Median output tokens</a>
+</th>
+                        <th scope="col">
+    <a href="/energy-pricing?view=performance&amp;benchmark=tau2&amp;benchmark_sort=cost&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Est. token cost. Sort ascending"
+       data-benchmark-sort="cost" data-next-direction="asc">Est. token cost</a>
+</th>
+                    </tr>
+                </thead>
+                <tbody x-data="{ open: false }" data-benchmark-model="glm-5.3">
+                    <tr @click="open = !open">
+                        <td>
+                            <button type="button" aria-expanded="true" :aria-expanded="open.toString()" @click.stop="open = !open">
+                                <span :class="open ? 'rotate-90' : ''" aria-hidden="true">▸</span><code>glm-5.3</code>
+                            </button>
+                            <small>Week of 2026-12-21</small>
+                        </td>
+                        <td data-label="Accuracy">
+                            <div>
+                                <div>80.7%</div>
+                                <small>95% CI 70.7&ndash;90.0%</small>
+                            </div>
+                        </td>
+                        <td data-label="Median output tokens">
+                            <div>
+                                <div>
+                                        1.1k
+                                </div>
+                                <small>median per scenario trial</small>
+                                <small>mean 1.4k</small>
+                            </div>
+                        </td>
+                        <td data-label="Est. token cost">
+                            <div>
+                                <div>
+                                    $0.0059
+                                </div>
+                                <small>mean per scenario trial</small>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr x-show="open">
+                        <td colspan="4">
+                            <dl>
+                                <dt>Model ID</dt><dd><a href="/models/glm-5.3">glm-5.3</a></dd>
+                                <dt>Week</dt><dd>2026-12-21 to 2026-12-27</dd>
+                                <dt>Coverage</dt><dd>50 of 50 scenarios (100%)</dd>
+                                <dt>Settings</dt><dd>Requested: High effort, Chat Completions, Flex tier, 3 runs per scenario</dd>
+                                <dt>Output tokens</dt><dd>Median 1,122; mean 1,357 per scenario trial</dd>
+                                <dt>Output cap</dt><dd>No custom output cap</dd>
+                                <dt>Output-limit truncations</dt><dd>Not recorded</dd>
+                                <dt>Cost</dt><dd>Estimated token cost from complete uncached input, cached input, and output usage using average paid production rates over the 7 days before the estimate was calculated. Excludes the simulated customer</dd>
+                            </dl>
+                        </td>
+                    </tr>
+                </tbody>
+<tbody x-data="{ open: false }" data-benchmark-model="deepseek-v4.1-flash">
+                    <tr @click="open = !open">
+                        <td>
+                            <button type="button" aria-expanded="true" :aria-expanded="open.toString()" @click.stop="open = !open">
+                                <span :class="open ? 'rotate-90' : ''" aria-hidden="true">▸</span><code>deepseek-v4.1-flash</code>
+                            </button>
+                            <small>Week of 2026-12-21</small>
+                        </td>
+                        <td data-label="Accuracy">
+                            <div>
+                                <div>78.0%</div>
+                                <small>95% CI 68.0&ndash;88.0%</small>
+                            </div>
+                        </td>
+                        <td data-label="Median output tokens">
+                            <div>
+                                <div>
+                                        3.1k
+                                </div>
+                                <small>median per scenario trial</small>
+                                <small>mean 24.2k</small>
+                                <small data-benchmark-limit-hits>at least 2 of 150 hit the output limit</small>
+                            </div>
+                        </td>
+                        <td data-label="Est. token cost">
+                            <div>
+                                <div>
+                                    $0.0064
+                                </div>
+                                <small>mean per scenario trial</small>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr x-show="open">
+                        <td colspan="4">
+                            <dl>
+                                <dt>Model ID</dt><dd><a href="/models/deepseek-v4.1-flash">deepseek-v4.1-flash</a></dd>
+                                <dt>Week</dt><dd>2026-12-21 to 2026-12-27</dd>
+                                <dt>Coverage</dt><dd>50 of 50 scenarios (100%)</dd>
+                                <dt>Settings</dt><dd>Requested: High effort, Chat Completions, Flex tier, 3 runs per scenario</dd>
+                                <dt>Output tokens</dt><dd>Median 3,133; mean 24,245 per scenario trial</dd>
+                                <dt>Output cap</dt><dd>No custom output cap</dd>
+                                <dt>Output-limit truncations</dt><dd>2 proven, 150 unknown</dd>
+                                <dt>Cost</dt><dd>Estimated token cost from complete uncached input, cached input, and output usage using average paid production rates over the 7 days before the estimate was calculated. Excludes the simulated customer</dd>
+                            </dl>
+                        </td>
+                    </tr>
+                </tbody>
+<tbody x-data="{ open: false }" data-benchmark-model="qwen4-35b-fast">
+                    <tr @click="open = !open">
+                        <td>
+                            <button type="button" aria-expanded="true" :aria-expanded="open.toString()" @click.stop="open = !open">
+                                <span :class="open ? 'rotate-90' : ''" aria-hidden="true">▸</span><code>qwen4-35b-fast</code>
+                            </button>
+                            <small>Week of 2026-12-21</small>
+                        </td>
+                        <td data-label="Accuracy">
+                            <div>
+                                <div>78.0%</div>
+                                <small>95% CI 68.0&ndash;88.0%</small>
+                            </div>
+                        </td>
+                        <td data-label="Median output tokens">
+                            <div>
+                                <div>
+                                        1.9k
+                                </div>
+                                <small>median per scenario trial</small>
+                                <small>mean 2.5k</small>
+                            </div>
+                        </td>
+                        <td data-label="Est. token cost">
+                            <div>
+                                <div>
+                                    $0.0011
+                                </div>
+                                <small>mean per scenario trial</small>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr x-show="open">
+                        <td colspan="4">
+                            <dl>
+                                <dt>Model ID</dt><dd><a href="/models/qwen4-35b-fast">qwen4-35b-fast</a></dd>
+                                <dt>Week</dt><dd>2026-12-21 to 2026-12-27</dd>
+                                <dt>Coverage</dt><dd>50 of 50 scenarios (100%)</dd>
+                                <dt>Settings</dt><dd>Requested: High effort, Chat Completions, Flex tier, 3 runs per scenario</dd>
+                                <dt>Output tokens</dt><dd>Median 1,902; mean 2,486 per scenario trial</dd>
+                                <dt>Output cap</dt><dd>No custom output cap</dd>
+                                <dt>Output-limit truncations</dt><dd>Not recorded</dd>
+                                <dt>Cost</dt><dd>Estimated token cost from complete uncached input, cached input, and output usage using average paid production rates over the 7 days before the estimate was calculated. Excludes the simulated customer</dd>
+                            </dl>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <p data-benchmark-reading-note>The median shows a typical answer. Mean cost includes long answers, so a few very long ones can raise it well above the cost of a typical answer. Weekly tokens and cost leave out answers that ended without a complete token count, such as those that ran out of time.</p>
+</section>
+</body></html>

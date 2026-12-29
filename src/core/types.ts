@@ -13,9 +13,17 @@ export interface BandEnergy {
   sharePct: number | null;
 }
 
-export interface BandsSource {
+export interface DocumentSource {
   url: string;
   fetchedAt: string;
+}
+
+export interface ModelEval {
+  suite: string;
+  accuracyPct: number;
+  ci95: { low: number; high: number } | null;
+  period: string | null;
+  source: DocumentSource;
 }
 
 export interface TrendInfo {
@@ -57,7 +65,8 @@ export interface ModelQuote {
   sparkline?: Sparkline48h | null;
   family?: string | null;
   bands: BandEnergy[];
-  bandsSource?: BandsSource | null;
+  bandsSource?: DocumentSource | null;
+  evals?: ModelEval[];
   capturedAt: string;
 }
 

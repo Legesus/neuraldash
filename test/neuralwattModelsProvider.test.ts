@@ -6,6 +6,7 @@ import {
   NEURALWATT_PERF_URL,
   NEURALWATT_MODELS_PAGE_URL,
   NEURALWATT_ENERGY_MATRIX_URL,
+  NEURALWATT_EVAL_URLS,
   NeuralwattModelsProvider,
 } from "../src/providers/neuralwattModelsProvider";
 
@@ -235,5 +236,23 @@ describe("neuralwattModelsProvider.fetchEnergyMatrix", () => {
     assert.equal((await blocked.fetchEnergyMatrix()).status, "blocked");
     const html = new NeuralwattModelsProvider(stubFetch(async () => textResponse("<html></html>", 200)));
     assert.equal((await html.fetchEnergyMatrix()).status, "error");
+  });
+});
+
+describe("neuralwattModelsProvider.fetchEvalSuite", () => {
+  it("requests each eval suite page as HTML", async () => {
+    const seen: string[] = [];
+    const p = new NeuralwattModelsProvider(
+      stubFetch(async (url) => {
+        seen.push(url);
+        return textResponse("<html></html>", 200);
+      }),
+    );
+    for (const url of NEURALWATT_EVAL_URLS) {
+      const res = await p.fetchEvalSuite(url);
+      assert.equal(res.status, "ok");
+    }
+    assert.deepEqual(seen, [...NEURALWATT_EVAL_URLS]);
+    assert.ok(seen.every((url) => new URL(url).searchParams.get("benchmark")));
   });
 });

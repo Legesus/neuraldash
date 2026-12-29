@@ -1,5 +1,5 @@
 import { BAND_KEYS } from "./types";
-import type { BandEnergy, BandKey, BandsSource, Snapshot } from "./types";
+import type { BandEnergy, BandKey, DocumentSource, Snapshot } from "./types";
 
 const SUPPORTED_SCHEMA_VERSION = 2;
 const SUPPORTED_UNIT = "Wh_per_request";
@@ -12,7 +12,7 @@ export interface EnergyMatrixModel {
 }
 
 export interface EnergyMatrixDoc {
-  source: BandsSource;
+  source: DocumentSource;
   models: EnergyMatrixModel[];
 }
 

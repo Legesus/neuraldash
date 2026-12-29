@@ -1,0 +1,160 @@
+<html><body>
+<section id="benchmark-results" aria-labelledby="benchmark-results-heading" data-benchmark-board>
+    <div>
+        <div>
+            <div>Standalone evaluation</div>
+            <h2 id="benchmark-results-heading">Benchmark results</h2>
+            <p>Each model answered all 198 GPQA Diamond questions once. Run dates and output limits differ by model. Expand a model for its settings.</p>
+        </div>
+        <a href="/docs/benchmarks/methodology">Methodology &rarr;</a>
+    </div>
+    <div>
+        <nav aria-label="Benchmark suite">
+            <a href="/energy-pricing?view=performance&amp;benchmark=gpqa_standalone&amp;benchmark_sort=accuracy&amp;benchmark_dir=desc#benchmark-results"
+               aria-current="page" data-benchmark-suite="gpqa_standalone">GPQA Diamond (one pass)</a>
+            <a href="/energy-pricing?view=performance&amp;benchmark=gpqa&amp;benchmark_sort=accuracy&amp;benchmark_dir=desc#benchmark-results"
+                data-benchmark-suite="gpqa">GPQA Diamond (weekly)</a>
+            <a href="/energy-pricing?view=performance&amp;benchmark=tau2&amp;benchmark_sort=accuracy&amp;benchmark_dir=desc#benchmark-results"
+                data-benchmark-suite="tau2">tau2-bench airline</a>
+            <a href="/energy-pricing?view=performance&amp;benchmark=bbeh_mini&amp;benchmark_sort=accuracy&amp;benchmark_dir=desc#benchmark-results"
+                data-benchmark-suite="bbeh_mini">BBEH Mini</a>
+        </nav>
+        <span>Passes run 2026-12-05 to 2026-12-25</span>
+    </div>
+    <div>
+        <div role="region" aria-label="GPQA Diamond (one pass) results">
+            <div
+                 role="group" aria-label="Sort benchmarks" data-benchmark-mobile-sort>
+                <span>Sort</span>
+    <a href="/energy-pricing?view=performance&amp;benchmark=gpqa_standalone&amp;benchmark_sort=accuracy&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Accuracy, sorted descending. Sort ascending"
+       data-benchmark-sort="accuracy" data-next-direction="asc">Accuracy <span aria-hidden="true">↓</span></a>
+    <a href="/energy-pricing?view=performance&amp;benchmark=gpqa_standalone&amp;benchmark_sort=output_tokens&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Median output tokens. Sort ascending"
+       data-benchmark-sort="output_tokens" data-next-direction="asc">Median output tokens</a>
+    <a href="/energy-pricing?view=performance&amp;benchmark=gpqa_standalone&amp;benchmark_sort=cost&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Est. token cost. Sort ascending"
+       data-benchmark-sort="cost" data-next-direction="asc">Est. token cost</a>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Model</th>
+                        <th scope="col">
+    <a href="/energy-pricing?view=performance&amp;benchmark=gpqa_standalone&amp;benchmark_sort=accuracy&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Accuracy, sorted descending. Sort ascending"
+       data-benchmark-sort="accuracy" data-next-direction="asc">Accuracy <span aria-hidden="true">↓</span></a>
+</th>
+                        <th scope="col">
+    <a href="/energy-pricing?view=performance&amp;benchmark=gpqa_standalone&amp;benchmark_sort=output_tokens&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Median output tokens. Sort ascending"
+       data-benchmark-sort="output_tokens" data-next-direction="asc">Median output tokens</a>
+</th>
+                        <th scope="col">
+    <a href="/energy-pricing?view=performance&amp;benchmark=gpqa_standalone&amp;benchmark_sort=cost&amp;benchmark_dir=asc#benchmark-results"
+       aria-label="Est. token cost. Sort ascending"
+       data-benchmark-sort="cost" data-next-direction="asc">Est. token cost</a>
+</th>
+                    </tr>
+                </thead>
+                <tbody x-data="{ open: false }" data-benchmark-model="kimi-k3.1-pro">
+                    <tr @click="open = !open">
+                        <td>
+                            <button type="button" aria-expanded="true" :aria-expanded="open.toString()" @click.stop="open = !open">
+                                <span :class="open ? 'rotate-90' : ''" aria-hidden="true">▸</span><code>kimi-k3.1-pro</code>
+                            </button>
+                            <small>Run 2026-12-05</small>
+                        </td>
+                        <td data-label="Accuracy">
+                            <div>
+                                <div>93.4%</div>
+                                <small>95% CI 89.9&ndash;97.0%</small>
+                            </div>
+                        </td>
+                        <td data-label="Median output tokens">
+                            <div>
+                                <div>
+                                        878
+                                </div>
+                                <small>median per question attempt</small>
+                                <small>mean 2.3k</small>
+                            </div>
+                        </td>
+                        <td data-label="Est. token cost">
+                            <div>
+                                <div>
+                                    $0.0088
+                                </div>
+                                <small>mean per question attempt</small>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr x-show="open">
+                        <td colspan="4">
+                            <dl>
+                                <dt>Model ID</dt><dd><a href="/models/kimi-k3.1-pro">kimi-k3.1-pro</a></dd>
+                                <dt>Run date</dt><dd>2026-12-05 &middot; standalone first pass, 198 questions once each</dd>
+                                <dt>Coverage</dt><dd>198 of 198 questions (100%)</dd>
+                                <dt>Settings</dt><dd>Requested: High effort, Chat Completions, Flex tier, one pass per question</dd>
+                                <dt>Output tokens</dt><dd>Median 878; mean 2,349 per question attempt</dd>
+                                <dt>Output cap</dt><dd>No custom output cap</dd>
+                                <dt>Output-limit truncations</dt><dd>0 of 198 attempts</dd>
+                                <dt>Cost</dt><dd>Estimated token cost from complete uncached input, cached input, and output usage using average paid production rates over the 7 days before the estimate was calculated</dd>
+                            </dl>
+                        </td>
+                    </tr>
+                </tbody>
+<tbody x-data="{ open: false }" data-benchmark-model="deepseek-v4.1-flash">
+                    <tr @click="open = !open">
+                        <td>
+                            <button type="button" aria-expanded="true" :aria-expanded="open.toString()" @click.stop="open = !open">
+                                <span :class="open ? 'rotate-90' : ''" aria-hidden="true">▸</span><code>deepseek-v4.1-flash</code>
+                            </button>
+                            <small>Run 2026-12-25</small>
+                        </td>
+                        <td data-label="Accuracy">
+                            <div>
+                                <div>92.4%</div>
+                                <small>95% CI 88.9&ndash;96.0%</small>
+                            </div>
+                        </td>
+                        <td data-label="Median output tokens">
+                            <div>
+                                <div>
+                                        1.9k
+                                </div>
+                                <small>median per question attempt</small>
+                                <small>mean 6.6k</small>
+                                <small data-benchmark-limit-hits>1 of 198 hit the output limit</small>
+                            </div>
+                        </td>
+                        <td data-label="Est. token cost">
+                            <div>
+                                <div>
+                                    $0.0016
+                                </div>
+                                <small>mean per question attempt</small>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr x-show="open">
+                        <td colspan="4">
+                            <dl>
+                                <dt>Model ID</dt><dd><a href="/models/deepseek-v4.1-flash">deepseek-v4.1-flash</a></dd>
+                                <dt>Run date</dt><dd>2026-12-25 &middot; standalone first pass, 198 questions once each</dd>
+                                <dt>Coverage</dt><dd>198 of 198 questions (100%)</dd>
+                                <dt>Settings</dt><dd>Requested: High effort, Chat Completions, Flex tier, one pass per question</dd>
+                                <dt>Output tokens</dt><dd>Median 1,885; mean 6,617 per question attempt</dd>
+                                <dt>Output cap</dt><dd>No custom output cap</dd>
+                                <dt>Output-limit truncations</dt><dd>1 of 198 attempts</dd>
+                                <dt>Cost</dt><dd>Estimated token cost from complete uncached input, cached input, and output usage using average paid production rates over the 7 days before the estimate was calculated</dd>
+                            </dl>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <p data-benchmark-reading-note>The median shows a typical answer. Mean cost includes long answers, so a few very long ones can raise it well above the cost of a typical answer.</p>
+</section>
+</body></html>

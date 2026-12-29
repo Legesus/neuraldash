@@ -6,7 +6,7 @@
  * Old-cache contract: every function here keys off sparkline presence, so a
  * pre-feature snapshot (field undefined) renders exactly the legacy output.
  */
-import type { SortOrder, Sparkline48h, SparklineDirection, TrendInfo, ValuedQuote } from "./types";
+import type { ModelEval, SortOrder, Sparkline48h, SparklineDirection, TrendInfo, ValuedQuote } from "./types";
 import type { FlexHoldBars, ModelPerfMetrics, P50P95, ThroughputSparkline } from "./perfMetrics";
 import { boardTrendLabel, formatEnergy, formatEnergyRange, isContextBandText, pickUnit, sameEnergy, textSparkline } from "./cardFormat";
 import type { SeverityScale } from "./color";
@@ -216,13 +216,11 @@ export function buildModelTooltipMd(
   }
 
   if (usedBands.length > 0) {
-    const row = (label: string, cells: string[]): string => `| ${[label, ...cells].join(COLUMN_DIVIDER)} |`;
     lines.push(
       "",
-      row("Prompt size", usedBands.map((b) => escapeMarkdownLocal(b.band))),
-      `|:---|${":---:|---:|".repeat(usedBands.length)}`,
-      row("Energy (mWh)", usedBands.map((b) => formatCompactMwh(b.mwh))),
-      row("Requests", usedBands.map((b) => formatShare(b.sharePct!))),
+      ...columnHeader("Prompt size", usedBands.map((b) => escapeMarkdownLocal(b.band))),
+      columnRow("Energy (mWh)", usedBands.map((b) => formatCompactMwh(b.mwh))),
+      columnRow("Requests", usedBands.map((b) => formatShare(b.sharePct!))),
     );
   }
 
@@ -232,6 +230,9 @@ export function buildModelTooltipMd(
     lines.push("");
     lines.push(`**Benchmark** · ${parts.join(" · ")}`);
   }
+
+  const evals = evalSection(q.evals, "Neuralwatt evals", opts.now);
+  if (evals) lines.push("", evals.table);
 
   if (opts.thinking) lines.push("", formatThinkingLine(opts.thinking));
 
@@ -246,6 +247,7 @@ export function buildModelTooltipMd(
     const age = humanizeAge(q.bandsSource.fetchedAt, opts.now);
     lines.push(`\n_Sizes updated ${escapeMarkdownLocal(age)} · ${escapeMarkdownLocal(sourceLabel(q.bandsSource.url))}_`);
   }
+  if (evals) lines.push(`\n${evals.sourceLine}`);
   lines.push(tooltipFooter(opts.pricingUrl, q.slug));
   return lines.join("\n");
 }
@@ -304,6 +306,36 @@ function sparklineCardRow(spark: Sparkline48h | null | undefined, slug: string):
 }
 
 const COLUMN_DIVIDER = ' | <span style="color:#6b7280;">\u2502</span> | ';
+
+function columnRow(label: string, cells: string[]): string {
+  return `| ${[label, ...cells].join(COLUMN_DIVIDER)} |`;
+}
+
+function columnHeader(label: string, cells: string[]): string[] {
+  return [columnRow(label, cells), `|:---|${":---:|---:|".repeat(cells.length)}`];
+}
+
+function escapeTableCell(text: string): string {
+  return escapeMarkdownLocal(text).replace(/\|/g, "\\|");
+}
+
+function evalSourceLabel(url: string): string {
+  const view = new URL(url).searchParams.get("view");
+  return view ? `${sourceLabel(url)}?view=${view}` : sourceLabel(url);
+}
+
+export function evalSection(evals: readonly ModelEval[] | undefined, title: string, now?: Date): { table: string; sourceLine: string } | null {
+  if (!evals || evals.length === 0) return null;
+  const oldest = evals.map((e) => e.source).reduce((a, b) => (Date.parse(b.fetchedAt) < Date.parse(a.fetchedAt) ? b : a));
+  const table = [
+    ...columnHeader(title, evals.map((e) => escapeTableCell(e.suite))),
+    columnRow("Accuracy", evals.map((e) => `${e.accuracyPct.toFixed(1)}%`)),
+    columnRow("95% range", evals.map((e) => (e.ci95 ? `${e.ci95.low.toFixed(1)}\u2013${e.ci95.high.toFixed(1)}%` : "\u2014"))),
+    columnRow("Tested", evals.map((e) => (e.period ? escapeTableCell(e.period) : "\u2014"))),
+  ].join("\n");
+  const age = humanizeAge(oldest.fetchedAt, now);
+  return { table, sourceLine: `_Evals updated ${escapeMarkdownLocal(age)} \u00b7 ${escapeMarkdownLocal(evalSourceLabel(oldest.url))}_` };
+}
 
 function formatCompactMwh(mwh: number | null): string {
   if (mwh == null) return "\u2014";
